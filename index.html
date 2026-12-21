@@ -1442,6 +1442,69 @@
     </div>
   </div>
 
+  <!-- ==================== EDIT EXPENSE MODAL ==================== -->
+  <div id="editExpenseModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-ink-900/50 backdrop-blur-[1px] no-print">
+    <form id="editExpenseForm" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg text-ink-900">Edit Expense</h3>
+        <button type="button" data-close-modal="editExpenseModal" class="p-1.5 rounded-lg hover:bg-cream-100 text-ink-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <input type="hidden" id="editExpId" />
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-ink-700 mb-1">Date</label>
+            <input id="eeDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink-700 mb-1">Payment / Status</label>
+            <select id="eePayMode" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-olive-500/30">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Pending">Pending (Unpaid)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-ink-700 mb-1">Material / Expense Name</label>
+          <input id="eeItem" required maxlength="50" type="text" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-ink-700 mb-1">Category</label>
+          <select id="eeCategory" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:ring-2 focus:ring-olive-500/30">
+            <option value="Provision">Provision</option>
+            <option value="Vegetables">Vegetables</option>
+            <option value="Frozen Foods">Frozen Foods</option>
+            <option value="Dairy & Eggs">Dairy &amp; Eggs</option>
+            <option value="Tea / Coffee Supplies">Tea / Coffee Supplies</option>
+            <option value="Packaging">Packaging</option>
+            <option value="Gas & Utilities">Gas &amp; Utilities</option>
+            <option value="Shop Rent">Shop Rent</option>
+            <option value="Staff Salary / Wages">Staff Salary / Wages</option>
+            <option value="Electricity (EB)">Electricity (EB)</option>
+            <option value="Drinking Water">Drinking Water</option>
+            <option value="Repairs & Cleaning">Repairs &amp; Cleaning</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-ink-700 mb-1">Qty / Note</label>
+            <input id="eeQty" maxlength="30" type="text" placeholder="e.g. 2 L / 5 kg" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink-700 mb-1">Amount (₹)</label>
+            <input id="eeAmount" required type="number" min="1" step="1" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+          </div>
+        </div>
+      </div>
+      <div class="mt-5 flex gap-2">
+        <button type="button" data-close-modal="editExpenseModal" class="flex-1 py-2.5 rounded-xl border border-cream-300 text-sm font-semibold text-ink-700 hover:bg-cream-50">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-olive-700 hover:bg-olive-800 text-white text-sm font-bold shadow-sm">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="fixed top-20 right-4 z-[60] hidden bg-ink-900 text-cream-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 no-print">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-olive-100"></i>
@@ -2688,7 +2751,8 @@
                 <td class="px-4 py-2.5 text-ink-600 text-xs">${escapeHtml(x.category)}</td>
                 <td class="px-4 py-2.5">${badge}</td>
                 <td class="px-4 py-2.5 text-right font-bold text-terra-700 tabular-nums">${fmtINR(x.amount)}</td>
-                <td class="px-4 py-2.5 text-right">
+                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                  <button data-edit-expense="${escapeHtml(x.id)}" class="p-1.5 rounded-lg text-ink-500 hover:text-olive-700 hover:bg-olive-50 transition" title="Edit expense"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                   <button data-delete-expense="${escapeHtml(x.id)}" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" title="Delete expense"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                 </td>
               </tr>
@@ -3645,6 +3709,7 @@
           const exp = state.expenses.find((x) => x.id === id);
           if (exp) {
             exp.payMode = mode;
+            exp.updatedAt = new Date().toISOString();
             saveState();
             renderExpenses();
             showToast(`${exp.item} marked paid via ${mode}`);
@@ -3705,6 +3770,24 @@
             saveState();
             renderSales();
             showToast(`Token #${order.token} ${order.status === 'Voided' ? 'voided' : 'restored'}`);
+          }
+          return;
+        }
+
+        // Open Edit Expense modal
+        const editExpBtn = t.closest('[data-edit-expense]');
+        if (editExpBtn) {
+          const exp = state.expenses.find((x) => x.id === editExpBtn.dataset.editExpense);
+          if (exp) {
+            document.getElementById('editExpId').value = exp.id;
+            document.getElementById('eeDate').value = dateKeyFromIso(exp.timestamp);
+            document.getElementById('eeItem').value = exp.item || '';
+            document.getElementById('eeCategory').value = exp.category || 'Provision';
+            document.getElementById('eeQty').value = exp.qty || '';
+            document.getElementById('eeAmount').value = String(exp.amount || '');
+            document.getElementById('eePayMode').value = exp.payMode || 'Cash';
+            document.getElementById('editExpenseModal').classList.remove('hidden');
+            refreshIcons();
           }
           return;
         }
@@ -4231,8 +4314,11 @@
               return loc;
             }).sort((a, b) => Date.parse(b.timestamp || 0) - Date.parse(a.timestamp || 0));
 
-            // Expenses: merge by id, prefer Paid over Pending if settled on either device
+            // Expenses: merge by id, latest updatedAt wins (fallback: Paid over Pending)
             state.expenses = mergeById(state.expenses, remote.expenses, (loc, rem) => {
+              const lt = loc.updatedAt ? Date.parse(loc.updatedAt) : 0;
+              const rt = rem.updatedAt ? Date.parse(rem.updatedAt) : 0;
+              if (lt !== rt) return lt > rt ? loc : rem;
               if (loc.payMode === 'Pending' && rem.payMode !== 'Pending') return rem;
               return loc;
             }).sort((a, b) => Date.parse(b.timestamp || 0) - Date.parse(a.timestamp || 0));
@@ -4414,6 +4500,9 @@
           }).sort((a, b) => Date.parse(b.timestamp || 0) - Date.parse(a.timestamp || 0));
 
           state.expenses = mergeById(state.expenses, remote.expenses, (loc, rem) => {
+            const lt = loc.updatedAt ? Date.parse(loc.updatedAt) : 0;
+            const rt = rem.updatedAt ? Date.parse(rem.updatedAt) : 0;
+            if (lt !== rt) return lt > rt ? loc : rem;
             if (loc.payMode === 'Pending' && rem.payMode !== 'Pending') return rem;
             return loc;
           }).sort((a, b) => Date.parse(b.timestamp || 0) - Date.parse(a.timestamp || 0));
@@ -4695,6 +4784,34 @@
       document.getElementById('itemReportUnsoldToggle').addEventListener('change', (e) => {
         state.itemReportShowUnsold = e.target.checked;
         renderItemReport();
+      });
+
+      // Edit Expense form submit
+      document.getElementById('editExpenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editExpId').value;
+        const exp = state.expenses.find((x) => x.id === id);
+        if (!exp) return;
+        const dateVal = document.getElementById('eeDate').value || todayKey();
+        const item = document.getElementById('eeItem').value.trim();
+        const category = document.getElementById('eeCategory').value;
+        const qty = document.getElementById('eeQty').value.trim();
+        const amount = Math.round(Number(document.getElementById('eeAmount').value) || 0);
+        const payMode = document.getElementById('eePayMode').value;
+        if (!item || amount <= 0) return;
+        exp.item = item;
+        exp.category = category;
+        exp.qty = qty;
+        exp.amount = amount;
+        exp.payMode = payMode;
+        exp.timestamp = dateVal === dateKeyFromIso(exp.timestamp) ? exp.timestamp : new Date(dateVal + 'T12:00:00').toISOString();
+        exp.updatedAt = new Date().toISOString();
+        saveState();
+        document.getElementById('editExpenseModal').classList.add('hidden');
+        renderExpenses();
+        if (state.activeTab === 'sales') renderSales();
+        if (state.activeTab === 'balance') renderBalance();
+        showToast(`Updated ${item} (${fmtINR(amount)})`);
       });
 
       // Init
