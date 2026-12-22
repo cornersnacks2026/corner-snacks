@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1914,17 +1914,19 @@
             price: item.price,
             diet: item.diet,
             qty: entry.qty,
+            packedQty: Math.min(entry.qty, typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0)),
+            packed: (typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0)) > 0,
             note: entry.note || '',
             lineTotal
           });
         });
         const discount = 0;
         let packingQty = 0;
-        if (state.orderType === 'Takeaway') {
-          lines.forEach((l) => {
-            if (isTakeawayChargeItem(l)) packingQty += l.qty;
-          });
-        }
+        lines.forEach((l) => {
+          if (!isTakeawayChargeItem(l)) return;
+          if (state.orderType === 'Takeaway') packingQty += l.qty;
+          else packingQty += Math.min(l.qty, l.packedQty || 0);
+        });
         const packingFee = packingQty * 5;
         const taxable = Math.max(0, subtotal - discount);
         const gst = 0;
@@ -2194,7 +2196,20 @@
                       <span class="diet-dot ${line.diet === 'veg' ? 'diet-veg' : 'diet-nonveg'} scale-90"></span>
                       <span class="text-sm font-semibold text-ink-900 truncate">${escapeHtml(line.name)}</span>
                     </div>
-                    <div class="text-[11px] text-ink-400 mt-0.5">${fmtINR(line.price)} each</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <span class="text-[11px] text-ink-400">${fmtINR(line.price)} each</span>
+                      ${state.orderType === 'Dine-In' && isTakeawayChargeItem(line)
+                        ? (line.packedQty > 0
+                            ? `<div class="inline-flex items-center rounded-lg border border-terra-500 bg-terra-500 text-white text-[11px] font-bold overflow-hidden shadow-sm">
+                                <span class="px-2">Parcel</span>
+                                <button type="button" data-pack-dec="${escapeHtml(line.id)}" class="w-7 h-7 flex items-center justify-center bg-terra-600 hover:bg-terra-700 text-sm font-extrabold">−</button>
+                                <span class="px-2 tabular-nums">${line.packedQty}/${line.qty}</span>
+                                <button type="button" data-pack-inc="${escapeHtml(line.id)}" class="w-7 h-7 flex items-center justify-center bg-terra-600 hover:bg-terra-700 text-sm font-extrabold">+</button>
+                                <span class="px-1.5 bg-terra-700/80 text-[10px] tabular-nums">+₹${line.packedQty * 5}</span>
+                              </div>`
+                            : `<button type="button" data-pack-inc="${escapeHtml(line.id)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-cream-50 text-ink-600 border-cream-300 hover:border-terra-400 transition">Parcel +₹5</button>`)
+                        : ''}
+                    </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <div class="inline-flex items-center bg-cream-100 rounded-lg border border-cream-200">
@@ -2272,7 +2287,7 @@
             <!-- Totals -->
             <div class="space-y-1 text-xs border-t border-cream-200 pt-2">
               <div class="flex justify-between text-ink-500"><span>Subtotal</span><span class="tabular-nums">${fmtINR(s.subtotal)}</span></div>
-              ${s.packingFee > 0 ? `<div class="flex justify-between text-terra-600 font-medium"><span>Takeaway Packing (${s.packingQty}×₹5)</span><span class="tabular-nums">+${fmtINR(s.packingFee)}</span></div>` : ''}
+              ${s.packingFee > 0 ? `<div class="flex justify-between text-terra-600 font-medium"><span>Packing Charge (${s.packingQty}×₹5)</span><span class="tabular-nums">+${fmtINR(s.packingFee)}</span></div>` : ''}
               <div class="flex justify-between text-base font-extrabold text-ink-900 pt-1">
                 <span>Grand Total</span>
                 <span class="text-olive-700 tabular-nums">${fmtINR(s.total)}</span>
@@ -2331,6 +2346,9 @@
         if (!cart[itemId]) return;
         cart[itemId].qty += delta;
         if (cart[itemId].qty <= 0) delete cart[itemId];
+        else if (typeof cart[itemId].packedQty === 'number' && cart[itemId].packedQty > cart[itemId].qty) {
+          cart[itemId].packedQty = cart[itemId].qty;
+        }
         saveState();
         renderPos();
       }
@@ -2469,7 +2487,12 @@
             </div>
             ${order.items.map((it) => `
               <div class="flex justify-between gap-2 py-0.5 text-[11px]">
-                <span class="truncate">${escapeHtml(it.name)}</span>
+                <span class="truncate">${escapeHtml(it.name)}${(() => {
+                  if (order.orderType !== 'Dine-In') return '';
+                  const pq = typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0);
+                  if (pq <= 0) return '';
+                  return pq === it.qty ? ' (Parcel)' : ` (${pq} Parcel)`;
+                })()}</span>
                 <span class="shrink-0 tabular-nums">${it.qty}×${it.price} = ${fmtINR(it.lineTotal)}</span>
               </div>
             `).join('')}
@@ -3592,6 +3615,58 @@
         // Cart / Card qty (checked BEFORE data-add-item so tapping [-] or [+] never double-triggers card add)
         const decBtn = t.closest('[data-qty-dec]');
         if (decBtn) { changeQty(decBtn.dataset.qtyDec, -1); return; }
+        // Per-unit Parcel (+₹5) stepper inside Dine-In order (supports split Dine-In + Parcel for same item!)
+        const packIncBtn = t.closest('[data-pack-inc]');
+        if (packIncBtn) {
+          const cart = getActiveCart();
+          const entry = cart[packIncBtn.dataset.packInc];
+          if (entry) {
+            const cur = typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0);
+            entry.packedQty = Math.min(entry.qty, cur + 1);
+            entry.packed = entry.packedQty > 0;
+            saveState();
+            renderPos();
+          }
+          return;
+        }
+        const packDecBtn = t.closest('[data-pack-dec]');
+        if (packDecBtn) {
+          const cart = getActiveCart();
+          const entry = cart[packDecBtn.dataset.packDec];
+          if (entry) {
+            const cur = typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0);
+            entry.packedQty = Math.max(0, cur - 1);
+            entry.packed = entry.packedQty > 0;
+            saveState();
+            renderPos();
+          }
+          return;
+        }
+
+        // Per-unit Parcel (+₹5) stepper inside Edit Bill modal
+        const ebPackInc = t.closest('[data-eb-pack-inc]');
+        if (ebPackInc) {
+          const it = editingBillItems[Number(ebPackInc.dataset.ebPackInc)];
+          if (it) {
+            const cur = typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0);
+            it.packedQty = Math.min(it.qty, cur + 1);
+            it.packed = it.packedQty > 0;
+            renderEditBillItems();
+          }
+          return;
+        }
+        const ebPackDec = t.closest('[data-eb-pack-dec]');
+        if (ebPackDec) {
+          const it = editingBillItems[Number(ebPackDec.dataset.ebPackDec)];
+          if (it) {
+            const cur = typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0);
+            it.packedQty = Math.max(0, cur - 1);
+            it.packed = it.packedQty > 0;
+            renderEditBillItems();
+          }
+          return;
+        }
+
         const incBtn = t.closest('[data-qty-inc]');
         if (incBtn) { changeQty(incBtn.dataset.qtyInc, 1); return; }
 
@@ -3934,6 +4009,9 @@
           if (editingBillItems[i]) {
             editingBillItems[i].qty -= 1;
             if (editingBillItems[i].qty <= 0) editingBillItems.splice(i, 1);
+            else if (typeof editingBillItems[i].packedQty === 'number' && editingBillItems[i].packedQty > editingBillItems[i].qty) {
+              editingBillItems[i].packedQty = editingBillItems[i].qty;
+            }
             renderEditBillItems();
           }
           return;
@@ -4688,7 +4766,15 @@
             <div class="py-2 flex items-center justify-between gap-2 text-xs">
               <div class="min-w-0 flex-1">
                 <div class="font-semibold text-ink-900 truncate">${escapeHtml(it.name)}</div>
-                <div class="text-[11px] text-ink-400">${fmtINR(it.price)} each</div>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                  <span class="text-[11px] text-ink-400">${fmtINR(it.price)} each</span>
+                  ${(() => {
+                    if (document.getElementById('ebOrderType').value !== 'Dine-In' || !isTakeawayChargeItem(it)) return '';
+                    const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0));
+                    if (pq <= 0) return `<button type="button" data-eb-pack-inc="${idx}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-white text-ink-600 border-cream-300">Parcel +₹5</button>`;
+                    return `<div class="inline-flex items-center rounded border border-terra-500 bg-terra-500 text-white text-[10px] font-bold overflow-hidden"><span class="px-1">Parcel</span><button type="button" data-eb-pack-dec="${idx}" class="w-6 h-6 flex items-center justify-center bg-terra-600 text-xs font-extrabold">−</button><span class="px-1.5 tabular-nums">${pq}/${it.qty}</span><button type="button" data-eb-pack-inc="${idx}" class="w-6 h-6 flex items-center justify-center bg-terra-600 text-xs font-extrabold">+</button></div>`;
+                  })()}
+                </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" data-eb-dec="${idx}" class="w-6 h-6 rounded bg-white border border-cream-200 font-bold text-ink-700 hover:bg-cream-100">−</button>
@@ -4701,7 +4787,7 @@
           `).join('');
         }
         const isTa = document.getElementById('ebOrderType').value === 'Takeaway';
-        const packQty = isTa ? editingBillItems.reduce((s, it) => s + (isTakeawayChargeItem(it) ? it.qty : 0), 0) : 0;
+        const packQty = editingBillItems.reduce((s, it) => { if (!isTakeawayChargeItem(it)) return s; if (isTa) return s + it.qty; const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0)); return s + pq; }, 0);
         const total = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0) + packQty * 5;
         document.getElementById('ebTotal').textContent = fmtINR(total);
       }
@@ -4739,7 +4825,7 @@
         const orderType = document.getElementById('ebOrderType').value;
         const payMode = document.getElementById('ebPayMode').value;
         const subTotal = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0);
-        const packQty = orderType === 'Takeaway' ? editingBillItems.reduce((s, it) => s + (isTakeawayChargeItem(it) ? it.qty : 0), 0) : 0;
+        const packQty = editingBillItems.reduce((s, it) => { if (!isTakeawayChargeItem(it)) return s; if (orderType === 'Takeaway') return s + it.qty; const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0)); return s + pq; }, 0);
         const packFee = packQty * 5;
         const newTotal = subTotal + packFee;
 
