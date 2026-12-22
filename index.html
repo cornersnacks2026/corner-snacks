@@ -1127,6 +1127,50 @@
     </div>
   </div>
 
+  <!-- ==================== SPLIT PAYMENT MODAL (CASH + UPI) ==================== -->
+  <div id="splitModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-ink-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl fade-in max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-olive-50 text-olive-700 flex items-center justify-center"><i data-lucide="split" class="w-4 h-4"></i></span>
+          <h3 class="font-bold text-lg text-ink-900">Split Payment (Cash + UPI)</h3>
+        </div>
+        <button data-close-modal="splitModal" class="p-1.5 rounded-lg hover:bg-cream-100 text-ink-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="bg-cream-50 rounded-2xl p-3 border border-cream-200 mb-3 flex items-center justify-between">
+        <span class="text-sm font-medium text-ink-500">Bill Total</span>
+        <span id="splitBillTotal" class="text-2xl font-extrabold text-ink-900 tabular-nums">₹0</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-3">
+        <div>
+          <label class="block text-xs font-semibold text-ink-700 mb-1">Cash Amount (₹)</label>
+          <input id="splitCashInput" type="number" min="0" step="1" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-ink-700 mb-1">UPI Amount (₹)</label>
+          <input id="splitUpiInput" type="number" min="0" step="1" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+        </div>
+      </div>
+
+      <div id="splitStatusBox" class="rounded-xl p-2.5 border text-xs font-semibold flex items-center justify-between mb-3 bg-olive-50 border-olive-100 text-olive-700">
+        <span>Balance Remaining</span>
+        <span id="splitRemainingVal" class="tabular-nums font-extrabold">₹0</span>
+      </div>
+
+      <div class="text-center bg-cream-50 border border-cream-200 rounded-2xl p-2.5 mb-3">
+        <img src="upi-qr.png" alt="UPI QR Code" class="w-36 h-auto mx-auto rounded-lg object-contain" />
+        <div class="text-[11px] font-mono font-semibold text-ink-700 mt-1">gopinath1106@oksbi</div>
+      </div>
+
+      <div class="flex gap-2">
+        <button data-close-modal="splitModal" class="flex-1 py-2.5 rounded-xl border border-cream-300 text-sm font-semibold text-ink-700 hover:bg-cream-50 transition">Cancel</button>
+        <button id="btnConfirmSplit" class="flex-1 py-2.5 rounded-xl bg-olive-600 hover:bg-olive-700 text-white text-sm font-bold shadow-sm transition">Complete Bill</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== RECEIPT / KOT MODAL ==================== -->
   <div id="receiptModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-ink-900/50 backdrop-blur-[1px]">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl fade-in max-h-[92vh] flex flex-col">
@@ -1840,6 +1884,19 @@
         return !exempt.some((kw) => name.includes(kw));
       }
 
+
+      function getOrderCash(o) {
+        if (!o) return 0;
+        if (o.paymentMode === 'Split') return Number(o.cashPaid) || 0;
+        return o.paymentMode === 'Cash' ? (Number(o.total) || 0) : 0;
+      }
+
+      function getOrderUpi(o) {
+        if (!o) return 0;
+        if (o.paymentMode === 'Split') return Number(o.upiPaid) || 0;
+        return o.paymentMode === 'UPI' ? (Number(o.total) || 0) : 0;
+      }
+
       function getSlotKey(orderType, tableNo) {
         return (orderType || state.orderType) === 'Dine-In' ? 'T' + (tableNo || state.tableNo) : 'Takeaway';
       }
@@ -2295,13 +2352,13 @@
             </div>
 
             <!-- Payment Mode -->
-            <div class="grid grid-cols-2 gap-1.5">
-              ${['UPI', 'Cash'].map((mode) => `
+            <div class="grid grid-cols-3 gap-1.5">
+              ${['UPI', 'Cash', 'Split'].map((mode) => `
                 <button data-pay-mode="${mode}" class="py-1.5 rounded-lg text-xs font-bold border transition ${
                   state.paymentMode === mode
                     ? 'bg-terra-500 text-white border-terra-500 shadow-sm'
                     : 'bg-white text-ink-700 border-cream-200 hover:bg-cream-50'
-                }">${mode === 'UPI' ? 'UPI / QR' : mode}</button>
+                }">${mode === 'UPI' ? 'UPI / QR' : mode === 'Split' ? 'Cash+UPI' : mode}</button>
               `).join('')}
             </div>
 
@@ -2312,7 +2369,7 @@
                 : 'bg-olive-700 hover:bg-olive-800 text-white'
             }">
               <i data-lucide="receipt" class="w-4 h-4"></i>
-              ${state.paymentMode === 'UPI' ? `Show UPI QR · ${fmtINR(s.total)}` : `Take Cash · ${fmtINR(s.total)}`}
+              ${state.paymentMode === 'UPI' ? `Show UPI QR · ${fmtINR(s.total)}` : state.paymentMode === 'Split' ? `Split Pay · ${fmtINR(s.total)}` : `Take Cash · ${fmtINR(s.total)}`}
             </button>
           </div>
         `;
@@ -2364,6 +2421,14 @@
           document.getElementById('upiAmount').textContent = fmtINR(s.total);
           document.getElementById('upiIdLabel').textContent = state.settings.upiId || 'gopinath1106@oksbi';
           document.getElementById('upiModal').classList.remove('hidden');
+        } else if (state.paymentMode === 'Split') {
+          const halfCash = Math.floor(s.total / 2);
+          document.getElementById('splitBillTotal').textContent = fmtINR(s.total);
+          document.getElementById('splitCashInput').value = String(halfCash);
+          document.getElementById('splitUpiInput').value = String(s.total - halfCash);
+          updateSplitStatus();
+          document.getElementById('splitModal').classList.remove('hidden');
+          setTimeout(() => document.getElementById('splitCashInput').focus(), 50);
         } else {
           document.getElementById('cashBillTotal').textContent = fmtINR(s.total);
           const input = document.getElementById('cashReceivedInput');
@@ -2396,7 +2461,7 @@
         }
       }
 
-      function finalizeOrder(paymentMode, cashReceived) {
+      function finalizeOrder(paymentMode, cashReceived, splitCash, splitUpi) {
         const s = getCartSummary();
         if (!s.lines.length) return;
 
@@ -2418,7 +2483,9 @@
           gst: s.gst,
           total: s.total,
           paymentMode,
-          cashReceived: paymentMode === 'Cash' ? cashReceived : s.total,
+          cashReceived: paymentMode === 'Cash' ? cashReceived : (paymentMode === 'Split' ? splitCash : s.total),
+          cashPaid: paymentMode === 'Split' ? splitCash : (paymentMode === 'Cash' ? s.total : 0),
+          upiPaid: paymentMode === 'Split' ? splitUpi : (paymentMode === 'UPI' ? s.total : 0),
           status: 'Preparing'
         };
 
@@ -2449,7 +2516,7 @@
 
         const toggleWrap = document.getElementById('receiptPayToggle');
         if (toggleWrap) {
-          toggleWrap.classList.toggle('hidden', order.status === 'Voided');
+          toggleWrap.classList.toggle('hidden', order.status === 'Voided' || order.paymentMode === 'Split');
           toggleWrap.querySelectorAll('[data-receipt-pay]').forEach((btn) => {
             const active = btn.dataset.receiptPay === order.paymentMode;
             btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold transition ' + (
@@ -2478,7 +2545,7 @@
           </div>
           <div class="flex justify-between text-[11px] border-b border-dashed border-ink-400 pb-2 mb-2">
             <span>${escapeHtml(typeStr)}</span>
-            <span>Paid: ${escapeHtml(order.paymentMode)}</span>
+            <span>Paid: ${order.paymentMode === 'Split' ? `Split (Cash ${fmtINR(getOrderCash(order))} + UPI ${fmtINR(getOrderUpi(order))})` : escapeHtml(order.paymentMode)}</span>
           </div>
           <div class="border-b border-dashed border-ink-400 pb-2 mb-2">
             <div class="flex justify-between font-bold text-[11px] mb-1">
@@ -2960,8 +3027,8 @@
           if (o.status === 'Voided') return;
           const row = ensure(dateKeyFromIso(o.timestamp));
           row.orders += 1;
-          if (o.paymentMode === 'UPI') row.upi += o.total;
-          else row.cash += o.total;
+          row.upi += getOrderUpi(o);
+          row.cash += getOrderCash(o);
         });
         state.otherIncome.forEach((i) => {
           ensure(dateKeyFromIso(i.timestamp)).otherInc += (Number(i.amount) || 0);
@@ -3165,13 +3232,13 @@
         });
 
         // All-time Cash flows
-        const cashSales = activeOrders.filter((o) => o.paymentMode === 'Cash').reduce((s, o) => s + o.total, 0);
+        const cashSales = activeOrders.reduce((s, o) => s + getOrderCash(o), 0);
         const cashOther = state.otherIncome.filter((i) => i.payMode === 'Cash').reduce((s, i) => s + (Number(i.amount) || 0), 0);
         const cashExp = state.expenses.filter((x) => x.payMode === 'Cash').reduce((s, x) => s + (Number(x.amount) || 0), 0);
         const cashHand = totalOpening + cashSales + cashOther - cashExp - totalWithdrawn;
 
         // All-time UPI flows
-        const upiSales = activeOrders.filter((o) => o.paymentMode === 'UPI').reduce((s, o) => s + o.total, 0);
+        const upiSales = activeOrders.reduce((s, o) => s + getOrderUpi(o), 0);
         const upiOther = state.otherIncome.filter((i) => i.payMode === 'UPI').reduce((s, i) => s + (Number(i.amount) || 0), 0);
         const upiExp = state.expenses.filter((x) => x.payMode === 'UPI').reduce((s, x) => s + (Number(x.amount) || 0), 0);
         const upiBal = upiSales + upiOther - upiExp;
@@ -3181,12 +3248,12 @@
         const combined = cashHand + upiBal;
 
         // Today net hints
-        const tCashSales = activeOrders.filter((o) => o.paymentMode === 'Cash' && isToday(o.timestamp)).reduce((s, o) => s + o.total, 0);
+        const tCashSales = activeOrders.filter((o) => isToday(o.timestamp)).reduce((s, o) => s + getOrderCash(o), 0);
         const tCashOther = state.otherIncome.filter((i) => i.payMode === 'Cash' && isToday(i.timestamp)).reduce((s, i) => s + (Number(i.amount) || 0), 0);
         const tCashExp = state.expenses.filter((x) => x.payMode === 'Cash' && isToday(x.timestamp)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
         const tCashNet = tCashSales + tCashOther - tCashExp;
 
-        const tUpiSales = activeOrders.filter((o) => o.paymentMode === 'UPI' && isToday(o.timestamp)).reduce((s, o) => s + o.total, 0);
+        const tUpiSales = activeOrders.filter((o) => isToday(o.timestamp)).reduce((s, o) => s + getOrderUpi(o), 0);
         const tUpiOther = state.otherIncome.filter((i) => i.payMode === 'UPI' && isToday(i.timestamp)).reduce((s, i) => s + (Number(i.amount) || 0), 0);
         const tUpiExp = state.expenses.filter((x) => x.payMode === 'UPI' && isToday(x.timestamp)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
         const tUpiNet = tUpiSales + tUpiOther - tUpiExp;
@@ -3306,7 +3373,7 @@
           const now = new Date();
           return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
         };
-        const cashSalesToday = state.orders.filter((o) => o.status !== 'Voided' && o.paymentMode === 'Cash' && isToday(o.timestamp)).reduce((s, o) => s + o.total, 0);
+        const cashSalesToday = state.orders.filter((o) => o.status !== 'Voided' && isToday(o.timestamp)).reduce((s, o) => s + getOrderCash(o), 0);
         const cashOtherToday = state.otherIncome.filter((i) => i.payMode === 'Cash' && isToday(i.timestamp)).reduce((s, i) => s + (Number(i.amount) || 0), 0);
         const cashExpToday = state.expenses.filter((x) => x.payMode === 'Cash' && isToday(x.timestamp)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
         const expectedCash = (Number(dr.opening) || 0) + cashSalesToday + cashOtherToday - cashExpToday - (Number(dr.withdrawn) || 0);
@@ -3341,8 +3408,8 @@
         const itemTotals = {};
 
         activeOrders.forEach((o) => {
-          const pm = o.paymentMode === 'Cash' ? 'Cash' : 'UPI';
-          payTotals[pm] = (payTotals[pm] || 0) + (Number(o.total) || 0);
+          payTotals.Cash += getOrderCash(o);
+          payTotals.UPI += getOrderUpi(o);
           (o.items || []).forEach((it) => {
             const key = it.name || 'Item';
             if (!itemTotals[key]) itemTotals[key] = { name: key, qty: 0, revenue: 0 };
@@ -3384,9 +3451,11 @@
             const voided = o.status === 'Voided';
             const pBadge = voided
               ? 'bg-cream-200 text-ink-500'
-              : o.paymentMode === 'UPI'
-                ? 'bg-olive-50 text-olive-700'
-                : 'bg-terra-50 text-terra-700';
+              : o.paymentMode === 'Split'
+                ? 'bg-cream-200 text-ink-900'
+                : o.paymentMode === 'UPI'
+                  ? 'bg-olive-50 text-olive-700'
+                  : 'bg-terra-50 text-terra-700';
             return `
               <tr class="hover:bg-cream-50/70 ${voided ? 'opacity-60 bg-cream-50' : ''}">
                 <td class="px-4 py-2.5"><div class="font-bold text-ink-900 ${voided ? 'line-through' : ''}">#${o.token}</div>${voided && o.voidReason ? `<div class="text-[10px] text-terra-600 font-medium">${escapeHtml(o.voidReason)}</div>` : ''}</td>
@@ -3395,7 +3464,9 @@
                 <td class="px-4 py-2.5 text-ink-600 text-xs">${qty} item${qty === 1 ? '' : 's'}</td>
                 <td class="px-4 py-2.5">${voided
                   ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold ${pBadge}">Voided</span>`
-                  : `<button data-toggle-paymode="${o.id}" title="Tap to switch between UPI and Cash" class="px-2.5 py-0.5 rounded-full text-xs font-semibold transition hover:ring-2 hover:ring-olive-500/30 ${pBadge}">${escapeHtml(o.paymentMode)} ⇄</button>`}</td>
+                  : o.paymentMode === 'Split'
+                    ? `<div><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${pBadge}">Split</span><div class="text-[10px] text-ink-500 mt-0.5">C:${fmtINR(getOrderCash(o))} U:${fmtINR(getOrderUpi(o))}</div></div>`
+                    : `<button data-toggle-paymode="${o.id}" title="Tap to switch between UPI and Cash" class="px-2.5 py-0.5 rounded-full text-xs font-semibold transition hover:ring-2 hover:ring-olive-500/30 ${pBadge}">${escapeHtml(o.paymentMode)} ⇄</button>`}</td>
                 <td class="px-4 py-2.5 text-right font-bold text-ink-900 tabular-nums ${voided ? 'line-through' : ''}">${fmtINR(o.total)}</td>
                 <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-2">
                   <button data-view-receipt="${o.id}" class="text-xs font-semibold text-olive-700 hover:underline">Bill</button>
@@ -5001,6 +5072,52 @@
           if (state.activeTab === 'items') renderItemReport();
           showToast(`Token #${order.token} ${restoring ? 'restored' : 'voided'}`);
         }
+      });
+
+      function updateSplitStatus() {
+        const total = getCartSummary().total;
+        const cash = Math.max(0, Math.round(Number(document.getElementById('splitCashInput').value) || 0));
+        const upi = Math.max(0, Math.round(Number(document.getElementById('splitUpiInput').value) || 0));
+        const diff = total - (cash + upi);
+        const box = document.getElementById('splitStatusBox');
+        const val = document.getElementById('splitRemainingVal');
+        if (diff === 0) {
+          box.className = 'rounded-xl p-2.5 border text-xs font-semibold flex items-center justify-between mb-3 bg-olive-50 border-olive-200 text-olive-700';
+          box.querySelector('span').textContent = 'Balanced ✓';
+          val.textContent = fmtINR(total);
+        } else {
+          box.className = 'rounded-xl p-2.5 border text-xs font-semibold flex items-center justify-between mb-3 bg-terra-50 border-terra-200 text-terra-700';
+          box.querySelector('span').textContent = diff > 0 ? 'Remaining' : 'Over by';
+          val.textContent = fmtINR(Math.abs(diff));
+        }
+      }
+
+      document.getElementById('splitCashInput').addEventListener('input', () => {
+        const total = getCartSummary().total;
+        const cash = Math.max(0, Math.min(total, Math.round(Number(document.getElementById('splitCashInput').value) || 0)));
+        document.getElementById('splitUpiInput').value = String(total - cash);
+        updateSplitStatus();
+      });
+
+      document.getElementById('splitUpiInput').addEventListener('input', () => {
+        const total = getCartSummary().total;
+        const upi = Math.max(0, Math.min(total, Math.round(Number(document.getElementById('splitUpiInput').value) || 0)));
+        document.getElementById('splitCashInput').value = String(total - upi);
+        updateSplitStatus();
+      });
+
+      document.getElementById('btnConfirmSplit').addEventListener('click', () => {
+        const total = getCartSummary().total;
+        const cash = Math.max(0, Math.round(Number(document.getElementById('splitCashInput').value) || 0));
+        const upi = Math.max(0, Math.round(Number(document.getElementById('splitUpiInput').value) || 0));
+        if (cash + upi !== total) {
+          showToast(`Cash + UPI must equal ${fmtINR(total)}`);
+          return;
+        }
+        document.getElementById('splitModal').classList.add('hidden');
+        if (cash === 0) finalizeOrder('UPI', total, 0, total);
+        else if (upi === 0) finalizeOrder('Cash', total, total, 0);
+        else finalizeOrder('Split', cash, cash, upi);
       });
 
       // Init
