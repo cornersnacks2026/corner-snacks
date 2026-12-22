@@ -781,7 +781,8 @@
               <span id="itemSalesSummaryLabel" class="text-[11px] text-ink-500">0 items</span>
             </div>
             <div class="inline-flex bg-cream-100 p-0.5 rounded-lg border border-cream-200">
-              <button type="button" data-item-view="pie" class="item-view-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition">Pie Chart</button>
+              <button type="button" data-item-view="pie" class="item-view-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition">Pie</button>
+              <button type="button" data-item-view="bar" class="item-view-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition">Bar</button>
               <button type="button" data-item-view="table" class="item-view-btn px-2.5 py-1 rounded-md text-[11px] font-bold transition">Table</button>
             </div>
           </div>
@@ -923,7 +924,8 @@
             <span class="w-8 h-8 rounded-xl bg-olive-100 text-olive-700 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
           </div>
           <div id="balTurnoverTotal" class="text-3xl font-extrabold text-ink-900 mt-2 tabular-nums">₹0</div>
-          <div id="balTurnoverHint" class="text-[11px] text-ink-500 mt-1">Bills ₹0 · Other ₹0</div>
+          <div id="balTurnoverPaySplit" class="text-xs font-bold text-olive-700 mt-1 tabular-nums">Cash ₹0 · UPI ₹0</div>
+          <div id="balTurnoverHint" class="text-[11px] text-ink-500 mt-0.5">Bills ₹0 · Other ₹0 · Spend ₹0</div>
         </div>
       </div>
 
@@ -3314,7 +3316,10 @@
         const allOtherTotal = cashOther + upiOther;
         const allTurnover = allBillsTotal + allOtherTotal;
         const allExpensesTotal = cashExp + upiExp + pendingCredit;
+        const turnoverCash = cashSales + cashOther;
+        const turnoverUpi = upiSales + upiOther;
         document.getElementById('balTurnoverTotal').textContent = fmtINR(allTurnover);
+        document.getElementById('balTurnoverPaySplit').textContent = `Cash ${fmtINR(turnoverCash)} · UPI ${fmtINR(turnoverUpi)}`;
         document.getElementById('balTurnoverHint').textContent = `Bills ${fmtINR(allBillsTotal)} · Other ${fmtINR(allOtherTotal)} · Spend ${fmtINR(allExpensesTotal)}`;
 
         document.getElementById('bcOpening').textContent = fmtINR(totalOpening);
@@ -3557,9 +3562,9 @@
             : 'No itemized POS bills in this period.';
         } else {
           itemEmpty.classList.add('hidden');
-          const usePie = state.itemSalesView === 'pie' && !!window.Chart;
-          itemPieWrap.classList.toggle('hidden', !usePie);
-          itemTableWrap.classList.toggle('hidden', usePie);
+          const useChart = (state.itemSalesView === 'pie' || state.itemSalesView === 'bar') && !!window.Chart;
+          itemPieWrap.classList.toggle('hidden', !useChart);
+          itemTableWrap.classList.toggle('hidden', useChart);
 
           itemTbody.innerHTML = sortedItems.map((it) => `
             <tr class="hover:bg-cream-50/70">
@@ -3576,26 +3581,31 @@
             </tr>
           `;
 
-          if (state.itemSalesView === 'pie' && window.Chart) {
+          if (useChart) {
             const pCtx = document.getElementById('chartItemPie').getContext('2d');
             if (chartCategory) chartCategory.destroy();
             const pieColors = ['#465935', '#C4623F', '#8C5B3E', '#556B41', '#D4815E', '#6B8255', '#A64B2C', '#9BA88D', '#B07D5B', '#38482A', '#E09F7D', '#738660'];
+            const isBar = state.itemSalesView === 'bar';
             chartCategory = new Chart(pCtx, {
-              type: 'pie',
+              type: isBar ? 'bar' : 'pie',
               data: {
                 labels: sortedItems.map((it) => `${it.name} (×${it.qty})`),
                 datasets: [{
+                  label: 'Sales (₹)',
                   data: sortedItems.map((it) => it.revenue),
                   backgroundColor: sortedItems.map((_, i) => pieColors[i % pieColors.length]),
-                  borderWidth: 2,
-                  borderColor: '#FFFFFF'
+                  borderWidth: isBar ? 0 : 2,
+                  borderColor: '#FFFFFF',
+                  borderRadius: isBar ? 6 : 0,
+                  maxBarThickness: isBar ? 26 : undefined
                 }]
               },
               options: {
+                indexAxis: isBar ? 'y' : 'x',
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                  legend: { position: 'right', labels: { usePointStyle: true, padding: 10, font: { size: 11 } } },
+                  legend: isBar ? { display: false } : { position: 'right', labels: { usePointStyle: true, padding: 10, font: { size: 11 } } },
                   tooltip: {
                     callbacks: {
                       label: (ctx) => {
@@ -3605,7 +3615,11 @@
                       }
                     }
                   }
-                }
+                },
+                scales: isBar ? {
+                  x: { beginAtZero: true, grid: { color: '#F0E8DC' }, ticks: { callback: (v) => '₹' + v } },
+                  y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                } : undefined
               }
             });
           }
