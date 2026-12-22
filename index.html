@@ -1796,6 +1796,16 @@
       }
 
 
+
+      function isTakeawayChargeItem(item) {
+        if (!item) return false;
+        const name = String(item.name || '').toLowerCase();
+        const cat = String(item.category || '').toLowerCase();
+        if (cat === 'beverages') return false;
+        const exempt = ['cutlet', 'samosa', 'bajji', 'masala poori', 'masala puri', 'pani poori', 'paani poori', 'pani puri', 'paani puri'];
+        return !exempt.some((kw) => name.includes(kw));
+      }
+
       function getSlotKey(orderType, tableNo) {
         return (orderType || state.orderType) === 'Dine-In' ? 'T' + (tableNo || state.tableNo) : 'Takeaway';
       }
@@ -1875,10 +1885,17 @@
           });
         });
         const discount = 0;
+        let packingQty = 0;
+        if (state.orderType === 'Takeaway') {
+          lines.forEach((l) => {
+            if (isTakeawayChargeItem(l)) packingQty += l.qty;
+          });
+        }
+        const packingFee = packingQty * 5;
         const taxable = Math.max(0, subtotal - discount);
         const gst = 0;
-        const total = Math.round(taxable + gst); // Round to nearest rupee for counter billing
-        return { lines, subtotal, discount, taxable, gst, total, itemCount };
+        const total = Math.round(taxable + packingFee + gst);
+        return { lines, subtotal, discount, packingQty, packingFee, taxable, gst, total, itemCount };
       }
 
       // Deterministic demo QR SVG (visual preview for counter testing)
@@ -2115,7 +2132,7 @@
                   <div class="text-[11px] text-ink-400 mt-0.5">${escapeHtml(m.category)}</div>
                 </div>
                 <div class="flex items-center justify-between w-full mt-2.5 pt-2 border-t border-cream-100 gap-1">
-                  <span class="text-sm font-extrabold text-olive-700 tabular-nums">${fmtINR(m.price)}</span>
+                  <span class="text-sm font-extrabold text-olive-700 tabular-nums">${fmtINR(m.price)}${state.orderType === 'Takeaway' && isTakeawayChargeItem(m) ? ' <span class="text-[10px] font-bold text-terra-600">+₹5</span>' : ''}</span>
                   ${qty > 0
                     ? `<div class="inline-flex items-center bg-terra-500 text-white rounded-lg overflow-hidden shadow-sm">
                         <button type="button" data-qty-dec="${escapeHtml(m.id)}" aria-label="Remove one ${escapeHtml(m.name)}" class="w-7 h-7 flex items-center justify-center font-extrabold text-sm hover:bg-terra-600 transition">−</button>
@@ -2221,6 +2238,7 @@
             <!-- Totals -->
             <div class="space-y-1 text-xs border-t border-cream-200 pt-2">
               <div class="flex justify-between text-ink-500"><span>Subtotal</span><span class="tabular-nums">${fmtINR(s.subtotal)}</span></div>
+              ${s.packingFee > 0 ? `<div class="flex justify-between text-terra-600 font-medium"><span>Takeaway Packing (${s.packingQty}×₹5)</span><span class="tabular-nums">+${fmtINR(s.packingFee)}</span></div>` : ''}
               <div class="flex justify-between text-base font-extrabold text-ink-900 pt-1">
                 <span>Grand Total</span>
                 <span class="text-olive-700 tabular-nums">${fmtINR(s.total)}</span>
@@ -2340,6 +2358,8 @@
           note: (getSlot().note || '').trim(),
           items: s.lines,
           subtotal: s.subtotal,
+          packingQty: s.packingQty,
+          packingFee: s.packingFee,
           discountPct: state.discountPct,
           discount: s.discount,
           applyGst: state.applyGst,
@@ -2423,6 +2443,7 @@
           ${order.note ? `<div class="text-[11px] border-b border-dashed border-ink-400 pb-2 mb-2"><strong>Note:</strong> ${escapeHtml(order.note)}</div>` : ''}
           <div class="space-y-0.5 text-[11px] border-b border-dashed border-ink-400 pb-2 mb-2">
             <div class="flex justify-between"><span>Subtotal</span><span class="tabular-nums">${fmtINR(order.subtotal)}</span></div>
+            ${order.packingFee > 0 ? `<div class="flex justify-between"><span>Packing Charge (${order.packingQty || Math.round(order.packingFee / 5)}×₹5)</span><span class="tabular-nums">${fmtINR(order.packingFee)}</span></div>` : ''}
             <div class="flex justify-between font-bold text-sm pt-1"><span>TOTAL</span><span class="tabular-nums">${fmtINR(order.total)}</span></div>
             ${order.paymentMode === 'Cash' && order.cashReceived > order.total ? `
               <div class="flex justify-between pt-0.5"><span>Cash Received</span><span>${fmtINR(order.cashReceived)}</span></div>
@@ -4633,12 +4654,15 @@
             </div>
           `).join('');
         }
-        const total = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0);
+        const isTa = document.getElementById('ebOrderType').value === 'Takeaway';
+        const packQty = isTa ? editingBillItems.reduce((s, it) => s + (isTakeawayChargeItem(it) ? it.qty : 0), 0) : 0;
+        const total = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0) + packQty * 5;
         document.getElementById('ebTotal').textContent = fmtINR(total);
       }
 
       document.getElementById('ebOrderType').addEventListener('change', (e) => {
         document.getElementById('ebTableWrap').classList.toggle('hidden', e.target.value === 'Takeaway');
+        renderEditBillItems();
       });
 
       document.getElementById('btnEbAddItem').addEventListener('click', () => {
@@ -4668,14 +4692,19 @@
         if (!order) return;
         const orderType = document.getElementById('ebOrderType').value;
         const payMode = document.getElementById('ebPayMode').value;
-        const newTotal = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0);
+        const subTotal = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0);
+        const packQty = orderType === 'Takeaway' ? editingBillItems.reduce((s, it) => s + (isTakeawayChargeItem(it) ? it.qty : 0), 0) : 0;
+        const packFee = packQty * 5;
+        const newTotal = subTotal + packFee;
 
         order.orderType = orderType;
         order.tableNo = orderType === 'Dine-In' ? document.getElementById('ebTableNo').value : null;
         order.paymentMode = payMode;
         order.note = document.getElementById('ebNote').value.trim();
         order.items = editingBillItems.map((it) => ({ ...it, lineTotal: it.price * it.qty }));
-        order.subtotal = newTotal;
+        order.subtotal = subTotal;
+        order.packingQty = packQty;
+        order.packingFee = packFee;
         order.total = newTotal;
         if (payMode === 'UPI') order.cashReceived = newTotal;
         order.updatedAt = new Date().toISOString();
