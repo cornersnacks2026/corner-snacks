@@ -655,30 +655,44 @@
 
       <!-- Cash-in-Drawer Tally & Other Income Row -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-4">
-        <!-- Cash Drawer Tally -->
+        <!-- Cash & UPI Tally -->
         <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-cream-200 shadow-sm space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-ink-900 flex items-center gap-1.5">
-              <i data-lucide="banknote" class="w-4 h-4 text-olive-600"></i> Today's Cash Drawer Tally
+              <i data-lucide="banknote" class="w-4 h-4 text-olive-600"></i> Cash &amp; UPI Tally
             </h3>
-            <span id="drawerDateLabel" class="text-[11px] text-ink-400 font-medium">Today</span>
+            <input id="drawerDateInput" type="date" title="Pick date to enter opening or withdrawal" class="px-2 py-1 rounded-lg bg-cream-50 border border-cream-200 text-xs font-semibold text-ink-700 focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-semibold text-ink-500 mb-1">Opening Cash (₹)</label>
-              <input id="drawerOpeningInput" type="number" min="0" step="1" class="w-full px-3 py-1.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+              <label class="block text-[11px] font-semibold text-terra-700 mb-1">Opening Cash (₹)</label>
+              <input id="drawerOpeningInput" type="number" min="0" step="1" class="w-full px-3 py-1.5 rounded-xl bg-terra-50/50 border border-terra-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-terra-500/30" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-ink-500 mb-1">Cash Withdrawn (₹)</label>
-              <input id="drawerWithdrawnInput" type="number" min="0" step="1" class="w-full px-3 py-1.5 rounded-xl bg-cream-50 border border-cream-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+              <label class="block text-[11px] font-semibold text-terra-700 mb-1">Cash Withdrawn (₹)</label>
+              <input id="drawerWithdrawnInput" type="number" min="0" step="1" class="w-full px-3 py-1.5 rounded-xl bg-terra-50/50 border border-terra-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-terra-500/30" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-olive-700 mb-1">Opening UPI (₹)</label>
+              <input id="drawerOpeningUpiInput" type="number" min="0" step="1" class="w-full px-3 py-1.5 rounded-xl bg-olive-50/60 border border-olive-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-olive-700 mb-1">UPI Withdrawn (₹)</label>
+              <input id="drawerWithdrawnUpiInput" type="number" min="0" step="1" class="w-full px-3 py-1.5 rounded-xl bg-olive-50/60 border border-olive-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
             </div>
           </div>
           <div class="bg-cream-50 rounded-xl p-3 border border-cream-200 space-y-1 text-xs">
             <div class="flex justify-between text-ink-600"><span>+ Cash Sales &amp; Other Income</span><span id="drawerCashIn" class="font-semibold tabular-nums">₹0</span></div>
-            <div class="flex justify-between text-ink-600"><span>− Paid Cash Expenses</span><span id="drawerCashOut" class="font-semibold tabular-nums">₹0</span></div>
-            <div class="flex justify-between text-sm font-extrabold text-olive-800 pt-1.5 border-t border-cream-200">
+            <div class="flex justify-between text-ink-600"><span>− Cash Expenses &amp; Withdrawn</span><span id="drawerCashOut" class="font-semibold tabular-nums">₹0</span></div>
+            <div class="flex justify-between text-sm font-extrabold text-terra-700 pt-1 border-t border-cream-200">
               <span>Expected Cash in Box</span>
               <span id="drawerExpected" class="tabular-nums">₹0</span>
+            </div>
+            <div class="flex justify-between text-ink-600 pt-2 border-t border-cream-200"><span>+ UPI Sales &amp; Other Income</span><span id="drawerUpiIn" class="font-semibold tabular-nums">₹0</span></div>
+            <div class="flex justify-between text-ink-600"><span>− UPI Expenses &amp; Withdrawn</span><span id="drawerUpiOut" class="font-semibold tabular-nums">₹0</span></div>
+            <div class="flex justify-between text-sm font-extrabold text-olive-800 pt-1 border-t border-cream-200">
+              <span>Expected UPI Balance</span>
+              <span id="drawerExpectedUpi" class="tabular-nums">₹0</span>
             </div>
           </div>
         </div>
@@ -955,9 +969,11 @@
             <i data-lucide="qr-code" class="w-4 h-4 text-olive-600"></i> Overall UPI Breakdown
           </h3>
           <div class="space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-ink-600">+ Opening UPI Entries</span><span id="buOpening" class="font-semibold text-ink-900 tabular-nums">₹0</span></div>
             <div class="flex justify-between"><span class="text-ink-600">+ UPI Sales (Bills)</span><span id="buSales" class="font-semibold text-olive-700 tabular-nums">₹0</span></div>
             <div class="flex justify-between"><span class="text-ink-600">+ Other UPI Income</span><span id="buOther" class="font-semibold text-olive-700 tabular-nums">₹0</span></div>
             <div class="flex justify-between"><span class="text-ink-600">− Paid UPI Expenses</span><span id="buExpenses" class="font-semibold text-terra-600 tabular-nums">₹0</span></div>
+            <div class="flex justify-between"><span class="text-ink-600">− UPI Withdrawn</span><span id="buWithdrawn" class="font-semibold text-terra-600 tabular-nums">₹0</span></div>
             <div class="flex justify-between pt-2.5 border-t border-cream-200 font-extrabold text-base">
               <span>UPI Balance</span>
               <span id="buNet" class="text-olive-700 tabular-nums">₹0</span>
@@ -1711,6 +1727,7 @@
         specificDate: '', // YYYY-MM-DD when user picks a single day
         periodMode: 'daily', // 'daily' | 'monthly' | 'yearly'
         periodAnchor: '', // initialized to todayKey() on load
+        drawerDate: '', // YYYY-MM-DD for Cash & UPI Tally card
         expPeriodMode: 'daily', // 'daily' | 'monthly' | 'yearly'
         expPeriodAnchor: '', // initialized to todayKey() on load
         itemSalesView: 'pie', // 'pie' | 'table'
@@ -3276,10 +3293,14 @@
         // All-time Cash Drawer inputs
         let totalOpening = 0;
         let totalWithdrawn = 0;
+        let totalOpeningUpi = 0;
+        let totalWithdrawnUpi = 0;
         Object.keys(state.cashDrawer || {}).forEach((dt) => {
           const d = state.cashDrawer[dt] || {};
           totalOpening += Number(d.opening) || 0;
           totalWithdrawn += Number(d.withdrawn) || 0;
+          totalOpeningUpi += Number(d.openingUpi) || 0;
+          totalWithdrawnUpi += Number(d.withdrawnUpi) || 0;
         });
 
         // All-time Cash flows
@@ -3292,7 +3313,7 @@
         const upiSales = activeOrders.reduce((s, o) => s + getOrderUpi(o), 0);
         const upiOther = state.otherIncome.reduce((s, i) => s + getIncUpi(i), 0);
         const upiExp = state.expenses.filter((x) => x.payMode === 'UPI').reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        const upiBal = upiSales + upiOther - upiExp;
+        const upiBal = totalOpeningUpi + upiSales + upiOther - upiExp - totalWithdrawnUpi;
 
         // Pending unpaid supplier credit
         const pendingCredit = state.expenses.filter((x) => x.payMode === 'Pending').reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -3334,9 +3355,11 @@
         document.getElementById('bcWithdrawn').textContent = fmtINR(totalWithdrawn);
         document.getElementById('bcNet').textContent = fmtSigned(cashHand);
 
+        document.getElementById('buOpening').textContent = fmtINR(totalOpeningUpi);
         document.getElementById('buSales').textContent = fmtINR(upiSales);
         document.getElementById('buOther').textContent = fmtINR(upiOther);
         document.getElementById('buExpenses').textContent = fmtINR(upiExp);
+        document.getElementById('buWithdrawn').textContent = fmtINR(totalWithdrawnUpi);
         document.getElementById('buNet').textContent = fmtSigned(upiBal);
         document.getElementById('balPendingAmount').textContent = fmtINR(pendingCredit);
 
@@ -3419,20 +3442,22 @@
           marginEl.textContent = 'Break-even / no entries';
         }
 
-        // Cash Drawer Tally (always reconciled for TODAY)
-        const tk = todayKey();
-        const dr = state.cashDrawer[tk] || { opening: 0, withdrawn: 0 };
-        document.getElementById('drawerDateLabel').textContent = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        // Cash & UPI Tally (reconciled for selected drawerDate — supports previous days!)
+        if (!state.drawerDate) state.drawerDate = todayKey();
+        const tk = state.drawerDate;
+        const drDateEl = document.getElementById('drawerDateInput');
+        if (drDateEl && drDateEl.value !== tk) drDateEl.value = tk;
+        const dr = state.cashDrawer[tk] || { opening: 0, withdrawn: 0, openingUpi: 0, withdrawnUpi: 0 };
         const openInput = document.getElementById('drawerOpeningInput');
         const withInput = document.getElementById('drawerWithdrawnInput');
+        const openUpiInput = document.getElementById('drawerOpeningUpiInput');
+        const withUpiInput = document.getElementById('drawerWithdrawnUpiInput');
         if (document.activeElement !== openInput) openInput.value = dr.opening || '';
         if (document.activeElement !== withInput) withInput.value = dr.withdrawn || '';
+        if (document.activeElement !== openUpiInput) openUpiInput.value = dr.openingUpi || '';
+        if (document.activeElement !== withUpiInput) withUpiInput.value = dr.withdrawnUpi || '';
 
-        const isToday = (iso) => {
-          const d = new Date(iso);
-          const now = new Date();
-          return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-        };
+        const isToday = (iso) => dateKeyFromIso(iso) === tk;
         const cashSalesToday = state.orders.filter((o) => o.status !== 'Voided' && isToday(o.timestamp)).reduce((s, o) => s + getOrderCash(o), 0);
         const cashOtherToday = state.otherIncome.filter((i) => isToday(i.timestamp)).reduce((s, i) => s + getIncCash(i), 0);
         const cashExpToday = state.expenses.filter((x) => x.payMode === 'Cash' && isToday(x.timestamp)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -3440,6 +3465,13 @@
         document.getElementById('drawerCashIn').textContent = fmtINR(cashSalesToday + cashOtherToday);
         document.getElementById('drawerCashOut').textContent = fmtINR(cashExpToday + (Number(dr.withdrawn) || 0));
         document.getElementById('drawerExpected').textContent = (expectedCash < 0 ? '−' : '') + fmtINR(Math.abs(expectedCash));
+        const upiSalesToday = state.orders.filter((o) => o.status !== 'Voided' && isToday(o.timestamp)).reduce((s, o) => s + getOrderUpi(o), 0);
+        const upiOtherToday = state.otherIncome.filter((i) => isToday(i.timestamp)).reduce((s, i) => s + getIncUpi(i), 0);
+        const upiExpToday = state.expenses.filter((x) => x.payMode === 'UPI' && isToday(x.timestamp)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const expectedUpi = (Number(dr.openingUpi) || 0) + upiSalesToday + upiOtherToday - upiExpToday - (Number(dr.withdrawnUpi) || 0);
+        document.getElementById('drawerUpiIn').textContent = fmtINR(upiSalesToday + upiOtherToday);
+        document.getElementById('drawerUpiOut').textContent = fmtINR(upiExpToday + (Number(dr.withdrawnUpi) || 0));
+        document.getElementById('drawerExpectedUpi').textContent = (expectedUpi < 0 ? '−' : '') + fmtINR(Math.abs(expectedUpi));
 
         // Other Income List
         const incListEl = document.getElementById('otherIncomeList');
@@ -4492,13 +4524,19 @@
         showToast(`Logged ${item} (${fmtINR(amount)})`);
       });
 
-      // Cash Drawer inputs
-      ['drawerOpeningInput', 'drawerWithdrawnInput'].forEach((id) => {
+      // Cash & UPI Tally date picker & inputs
+      document.getElementById('drawerDateInput').addEventListener('change', (e) => {
+        state.drawerDate = e.target.value || todayKey();
+        renderSales();
+      });
+      ['drawerOpeningInput', 'drawerWithdrawnInput', 'drawerOpeningUpiInput', 'drawerWithdrawnUpiInput'].forEach((id) => {
         document.getElementById(id).addEventListener('input', () => {
-          const tk = todayKey();
+          const tk = state.drawerDate || todayKey();
           state.cashDrawer[tk] = {
             opening: Math.max(0, Math.round(Number(document.getElementById('drawerOpeningInput').value) || 0)),
-            withdrawn: Math.max(0, Math.round(Number(document.getElementById('drawerWithdrawnInput').value) || 0))
+            withdrawn: Math.max(0, Math.round(Number(document.getElementById('drawerWithdrawnInput').value) || 0)),
+            openingUpi: Math.max(0, Math.round(Number(document.getElementById('drawerOpeningUpiInput').value) || 0)),
+            withdrawnUpi: Math.max(0, Math.round(Number(document.getElementById('drawerWithdrawnUpiInput').value) || 0))
           };
           saveState();
           renderSales();
@@ -4677,7 +4715,9 @@
                 } else {
                   state.cashDrawer[dt] = {
                     opening: state.cashDrawer[dt].opening || remote.cashDrawer[dt].opening || 0,
-                    withdrawn: state.cashDrawer[dt].withdrawn || remote.cashDrawer[dt].withdrawn || 0
+                    withdrawn: state.cashDrawer[dt].withdrawn || remote.cashDrawer[dt].withdrawn || 0,
+                    openingUpi: state.cashDrawer[dt].openingUpi || remote.cashDrawer[dt].openingUpi || 0,
+                    withdrawnUpi: state.cashDrawer[dt].withdrawnUpi || remote.cashDrawer[dt].withdrawnUpi || 0
                   };
                 }
               });
@@ -4853,7 +4893,9 @@
               if (!state.cashDrawer[dt]) state.cashDrawer[dt] = remote.cashDrawer[dt];
               else state.cashDrawer[dt] = {
                 opening: state.cashDrawer[dt].opening || remote.cashDrawer[dt].opening || 0,
-                withdrawn: state.cashDrawer[dt].withdrawn || remote.cashDrawer[dt].withdrawn || 0
+                withdrawn: state.cashDrawer[dt].withdrawn || remote.cashDrawer[dt].withdrawn || 0,
+                openingUpi: state.cashDrawer[dt].openingUpi || remote.cashDrawer[dt].openingUpi || 0,
+                withdrawnUpi: state.cashDrawer[dt].withdrawnUpi || remote.cashDrawer[dt].withdrawnUpi || 0
               };
             });
           }
