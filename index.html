@@ -4625,6 +4625,54 @@
       });
 
       // Cash & UPI Tally date picker & inputs
+      function mergeCashDrawer(remoteDrawer) {
+        if (!remoteDrawer || typeof remoteDrawer !== 'object') return;
+        Object.keys(remoteDrawer).forEach((dt) => {
+          const rem = remoteDrawer[dt];
+          if (!rem || typeof rem !== 'object') return;
+          const loc = state.cashDrawer[dt];
+          if (!loc || typeof loc !== 'object') {
+            state.cashDrawer[dt] = {
+              opening: Number(rem.opening) || 0,
+              withdrawn: Number(rem.withdrawn) || 0,
+              openingUpi: Number(rem.openingUpi) || 0,
+              withdrawnUpi: Number(rem.withdrawnUpi) || 0,
+              updatedAt: Number(rem.updatedAt) || 0
+            };
+            return;
+          }
+          const locTs = Number(loc.updatedAt) || 0;
+          const remTs = Number(rem.updatedAt) || 0;
+          if (remTs > locTs) {
+            // Remote edit is newer — take remote values verbatim (including 0 when cleared!)
+            state.cashDrawer[dt] = {
+              opening: Number(rem.opening) || 0,
+              withdrawn: Number(rem.withdrawn) || 0,
+              openingUpi: Number(rem.openingUpi) || 0,
+              withdrawnUpi: Number(rem.withdrawnUpi) || 0,
+              updatedAt: remTs
+            };
+          } else if (locTs > remTs) {
+            // Local edit is newer — keep local values verbatim (including 0 when cleared!)
+            state.cashDrawer[dt] = {
+              opening: Number(loc.opening) || 0,
+              withdrawn: Number(loc.withdrawn) || 0,
+              openingUpi: Number(loc.openingUpi) || 0,
+              withdrawnUpi: Number(loc.withdrawnUpi) || 0,
+              updatedAt: locTs
+            };
+          } else {
+            // Legacy tie (neither has updatedAt yet): keep local non-zero or remote non-zero
+            state.cashDrawer[dt] = {
+              opening: loc.opening || rem.opening || 0,
+              withdrawn: loc.withdrawn || rem.withdrawn || 0,
+              openingUpi: loc.openingUpi || rem.openingUpi || 0,
+              withdrawnUpi: loc.withdrawnUpi || rem.withdrawnUpi || 0,
+              updatedAt: locTs
+            };
+          }
+        });
+      }
       document.getElementById('drawerExtraToggleBtn').addEventListener('click', () => {
         const box = document.getElementById('drawerExtraFields');
         if (box) box.classList.toggle('hidden');
@@ -4634,6 +4682,7 @@
         if (!state.cashDrawer[tk]) state.cashDrawer[tk] = { opening: 0, withdrawn: 0, openingUpi: 0, withdrawnUpi: 0 };
         state.cashDrawer[tk].opening = 0;
         state.cashDrawer[tk].openingUpi = 0;
+        state.cashDrawer[tk].updatedAt = Date.now();
         document.getElementById('drawerOpeningInput').value = '';
         document.getElementById('drawerOpeningUpiInput').value = '';
         const box = document.getElementById('drawerExtraFields');
@@ -4653,7 +4702,8 @@
             opening: Math.max(0, Math.round(Number(document.getElementById('drawerOpeningInput').value) || 0)),
             withdrawn: Math.max(0, Math.round(Number(document.getElementById('drawerWithdrawnInput').value) || 0)),
             openingUpi: Math.max(0, Math.round(Number(document.getElementById('drawerOpeningUpiInput').value) || 0)),
-            withdrawnUpi: Math.max(0, Math.round(Number(document.getElementById('drawerWithdrawnUpiInput').value) || 0))
+            withdrawnUpi: Math.max(0, Math.round(Number(document.getElementById('drawerWithdrawnUpiInput').value) || 0)),
+            updatedAt: Date.now()
           };
           saveState();
           renderSales();
@@ -4824,21 +4874,8 @@
               });
             }
 
-            // Cash drawer: merge date keys (keep non-zero values)
-            if (remote.cashDrawer && typeof remote.cashDrawer === 'object') {
-              Object.keys(remote.cashDrawer).forEach((dt) => {
-                if (!state.cashDrawer[dt]) {
-                  state.cashDrawer[dt] = remote.cashDrawer[dt];
-                } else {
-                  state.cashDrawer[dt] = {
-                    opening: state.cashDrawer[dt].opening || remote.cashDrawer[dt].opening || 0,
-                    withdrawn: state.cashDrawer[dt].withdrawn || remote.cashDrawer[dt].withdrawn || 0,
-                    openingUpi: state.cashDrawer[dt].openingUpi || remote.cashDrawer[dt].openingUpi || 0,
-                    withdrawnUpi: state.cashDrawer[dt].withdrawnUpi || remote.cashDrawer[dt].withdrawnUpi || 0
-                  };
-                }
-              });
-            }
+            // Cash drawer: merge date keys by updatedAt so clearing to 0 sticks across sync!
+            mergeCashDrawer(remote.cashDrawer);
 
             // Never reuse a token number across devices
             if (typeof remote.nextToken === 'number') {
@@ -5005,17 +5042,7 @@
             });
           }
 
-          if (remote.cashDrawer && typeof remote.cashDrawer === 'object') {
-            Object.keys(remote.cashDrawer).forEach((dt) => {
-              if (!state.cashDrawer[dt]) state.cashDrawer[dt] = remote.cashDrawer[dt];
-              else state.cashDrawer[dt] = {
-                opening: state.cashDrawer[dt].opening || remote.cashDrawer[dt].opening || 0,
-                withdrawn: state.cashDrawer[dt].withdrawn || remote.cashDrawer[dt].withdrawn || 0,
-                openingUpi: state.cashDrawer[dt].openingUpi || remote.cashDrawer[dt].openingUpi || 0,
-                withdrawnUpi: state.cashDrawer[dt].withdrawnUpi || remote.cashDrawer[dt].withdrawnUpi || 0
-              };
-            });
-          }
+          mergeCashDrawer(remote.cashDrawer);
 
           if (typeof remote.nextToken === 'number') {
             state.nextToken = Math.max(state.nextToken, remote.nextToken);
