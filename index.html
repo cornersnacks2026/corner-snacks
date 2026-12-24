@@ -683,28 +683,39 @@
               <div id="drawerPrevUpiBadge" class="text-sm font-extrabold text-olive-800 tabular-nums">₹0</div>
             </div>
           </div>
-          <p class="text-[10px] text-ink-500 leading-snug -mt-1">Carried forward automatically from the Balance tab. Enter amounts below only for extra cash/UPI added or withdrawn on this date.</p>
+          <p class="text-[10px] text-ink-500 leading-snug -mt-1">Opening balances carry forward automatically from the Balance tab. Record any withdrawals below.</p>
           <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] font-semibold text-terra-700 mb-1">Extra Cash Added (₹)</label>
-              <input id="drawerOpeningInput" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-1.5 rounded-xl bg-terra-50/50 border border-terra-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-terra-500/30" />
-            </div>
             <div>
               <label class="block text-[11px] font-semibold text-terra-700 mb-1">Cash Withdrawn (₹)</label>
               <input id="drawerWithdrawnInput" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-1.5 rounded-xl bg-terra-50/50 border border-terra-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-terra-500/30" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-olive-700 mb-1">Extra UPI Added (₹)</label>
-              <input id="drawerOpeningUpiInput" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-1.5 rounded-xl bg-olive-50/60 border border-olive-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-olive-700 mb-1">UPI Withdrawn (₹)</label>
               <input id="drawerWithdrawnUpiInput" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-1.5 rounded-xl bg-olive-50/60 border border-olive-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
             </div>
           </div>
+          <div class="rounded-xl border border-dashed border-cream-300 bg-cream-50/60 px-2.5 py-2 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button id="drawerExtraToggleBtn" type="button" class="text-[11px] font-semibold text-ink-700 hover:text-terra-700 flex items-center gap-1 transition">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-ink-500"></i>
+                <span id="drawerExtraToggleLabel">Add Extra Cash / UPI (Optional)</span>
+              </button>
+              <button id="drawerClearExtraBtn" type="button" class="hidden text-[10px] font-bold text-terra-700 bg-terra-100/80 hover:bg-terra-100 px-2 py-0.5 rounded-lg transition">Clear</button>
+            </div>
+            <div id="drawerExtraFields" class="hidden grid grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <label class="block text-[10px] font-semibold text-terra-700 mb-1">Extra Cash Added (₹)</label>
+                <input id="drawerOpeningInput" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-1.5 rounded-xl bg-white border border-terra-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-terra-500/30" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-olive-700 mb-1">Extra UPI Added (₹)</label>
+                <input id="drawerOpeningUpiInput" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-1.5 rounded-xl bg-white border border-olive-200 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+              </div>
+            </div>
+          </div>
           <div class="bg-cream-50 rounded-xl p-3 border border-cream-200 space-y-1 text-xs">
             <div class="flex justify-between text-ink-600"><span>Carried-Forward Cash</span><span id="drawerPrevCashRow" class="font-semibold tabular-nums">₹0</span></div>
-            <div class="flex justify-between text-ink-600"><span>+ Extra Cash Added</span><span id="drawerManualOpenCash" class="font-semibold tabular-nums">₹0</span></div>
+            <div id="drawerManualOpenCashRow" class="hidden flex justify-between text-terra-700"><span>+ Extra Cash Added</span><span id="drawerManualOpenCash" class="font-semibold tabular-nums">₹0</span></div>
             <div class="flex justify-between text-ink-600"><span>+ Cash Sales &amp; Other Income</span><span id="drawerCashIn" class="font-semibold tabular-nums">₹0</span></div>
             <div class="flex justify-between text-ink-600"><span>− Cash Expenses &amp; Withdrawn</span><span id="drawerCashOut" class="font-semibold tabular-nums">₹0</span></div>
             <div class="flex justify-between text-sm font-extrabold text-terra-700 pt-1 border-t border-cream-200">
@@ -712,7 +723,7 @@
               <span id="drawerExpected" class="tabular-nums">₹0</span>
             </div>
             <div class="flex justify-between text-ink-600 pt-2 border-t border-cream-200"><span>Carried-Forward UPI</span><span id="drawerPrevUpiRow" class="font-semibold tabular-nums">₹0</span></div>
-            <div class="flex justify-between text-ink-600"><span>+ Extra UPI Added</span><span id="drawerManualOpenUpi" class="font-semibold tabular-nums">₹0</span></div>
+            <div id="drawerManualOpenUpiRow" class="hidden flex justify-between text-olive-700"><span>+ Extra UPI Added</span><span id="drawerManualOpenUpi" class="font-semibold tabular-nums">₹0</span></div>
             <div class="flex justify-between text-ink-600"><span>+ UPI Sales &amp; Other Income</span><span id="drawerUpiIn" class="font-semibold tabular-nums">₹0</span></div>
             <div class="flex justify-between text-ink-600"><span>− UPI Expenses &amp; Withdrawn</span><span id="drawerUpiOut" class="font-semibold tabular-nums">₹0</span></div>
             <div class="flex justify-between text-sm font-extrabold text-olive-800 pt-1 border-t border-cream-200">
@@ -3547,6 +3558,21 @@
         document.getElementById('drawerUpiOut').textContent = fmtINR(upiExpToday + manualWithUpi);
         document.getElementById('drawerExpectedUpi').textContent = fmtSignedTally(expectedUpi);
 
+        // Show optional extra rows only when non-zero; auto-surface Clear button if stray values exist
+        const hasExtra = manualOpenCash > 0 || manualOpenUpi > 0;
+        const cashExtraRow = document.getElementById('drawerManualOpenCashRow');
+        const upiExtraRow = document.getElementById('drawerManualOpenUpiRow');
+        const clearExtraBtn = document.getElementById('drawerClearExtraBtn');
+        const extraLabel = document.getElementById('drawerExtraToggleLabel');
+        if (cashExtraRow) cashExtraRow.classList.toggle('hidden', manualOpenCash <= 0);
+        if (upiExtraRow) upiExtraRow.classList.toggle('hidden', manualOpenUpi <= 0);
+        if (clearExtraBtn) clearExtraBtn.classList.toggle('hidden', !hasExtra);
+        if (extraLabel) {
+          extraLabel.textContent = hasExtra
+            ? `Extra added on this date (${manualOpenCash > 0 ? 'Cash ' + fmtINR(manualOpenCash) : ''}${manualOpenCash > 0 && manualOpenUpi > 0 ? ' · ' : ''}${manualOpenUpi > 0 ? 'UPI ' + fmtINR(manualOpenUpi) : ''})`
+            : 'Add Extra Cash / UPI (Optional)';
+        }
+
         // Other Income List
         const incListEl = document.getElementById('otherIncomeList');
         incListEl.innerHTML = filteredOtherInc.length
@@ -4599,6 +4625,23 @@
       });
 
       // Cash & UPI Tally date picker & inputs
+      document.getElementById('drawerExtraToggleBtn').addEventListener('click', () => {
+        const box = document.getElementById('drawerExtraFields');
+        if (box) box.classList.toggle('hidden');
+      });
+      document.getElementById('drawerClearExtraBtn').addEventListener('click', () => {
+        const tk = state.drawerDate || todayKey();
+        if (!state.cashDrawer[tk]) state.cashDrawer[tk] = { opening: 0, withdrawn: 0, openingUpi: 0, withdrawnUpi: 0 };
+        state.cashDrawer[tk].opening = 0;
+        state.cashDrawer[tk].openingUpi = 0;
+        document.getElementById('drawerOpeningInput').value = '';
+        document.getElementById('drawerOpeningUpiInput').value = '';
+        const box = document.getElementById('drawerExtraFields');
+        if (box) box.classList.add('hidden');
+        saveState();
+        renderSales();
+        if (state.activeTab === 'balance') renderBalance();
+      });
       document.getElementById('drawerDateInput').addEventListener('change', (e) => {
         state.drawerDate = e.target.value || todayKey();
         renderSales();
