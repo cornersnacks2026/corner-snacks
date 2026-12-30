@@ -2113,11 +2113,17 @@
         if (['beverages', 'chocolate', 'chocolates', 'chips'].includes(cat)) return false;
         const exempt = [
           'cutlet', 'samosa', 'bajji',
-          'masala poori', 'masala puri',
           'chocolate', 'choco', 'dairy milk', 'kitkat', 'munch', '5 star', 'snickers', 'perk',
           'chips', 'lays', 'kurkure', 'bingo', 'pringles', 'packet', 'pkt'
         ];
         return !exempt.some((kw) => name.includes(kw));
+      }
+
+      function getEffectivePackedQty(entry, item, orderType) {
+        const qty = Number(entry && entry.qty) || 0;
+        if (entry && typeof entry.packedQty === 'number') return Math.max(0, Math.min(qty, entry.packedQty));
+        if (entry && typeof entry.packed === 'boolean') return entry.packed ? qty : 0;
+        return (orderType === 'Takeaway' && isTakeawayChargeItem(item)) ? qty : 0;
       }
 
 
@@ -2220,8 +2226,8 @@
             price: item.price,
             diet: item.diet,
             qty: entry.qty,
-            packedQty: Math.min(entry.qty, typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0)),
-            packed: (typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0)) > 0,
+            packedQty: getEffectivePackedQty(entry, item, state.orderType),
+            packed: getEffectivePackedQty(entry, item, state.orderType) > 0,
             note: entry.note || '',
             lineTotal
           });
@@ -2229,9 +2235,7 @@
         const discount = 0;
         let packingQty = 0;
         lines.forEach((l) => {
-          if (!isTakeawayChargeItem(l)) return;
-          if (state.orderType === 'Takeaway') packingQty += l.qty;
-          else packingQty += Math.min(l.qty, l.packedQty || 0);
+          packingQty += Math.min(l.qty, l.packedQty || 0);
         });
         const packingFee = packingQty * 5;
         const taxable = Math.max(0, subtotal - discount);
@@ -2513,17 +2517,15 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
                       <span class="text-[11px] text-ink-400">${fmtINR(line.price)} each</span>
-                      ${state.orderType === 'Dine-In' && isTakeawayChargeItem(line)
-                        ? (line.packedQty > 0
-                            ? `<div class="inline-flex items-center rounded-lg border border-terra-500 bg-terra-500 text-white text-[11px] font-bold overflow-hidden shadow-sm">
-                                <span class="px-2">Parcel</span>
-                                <button type="button" data-pack-dec="${escapeHtml(line.id)}" class="w-7 h-7 flex items-center justify-center bg-terra-600 hover:bg-terra-700 text-sm font-extrabold">−</button>
-                                <span class="px-2 tabular-nums">${line.packedQty}/${line.qty}</span>
-                                <button type="button" data-pack-inc="${escapeHtml(line.id)}" class="w-7 h-7 flex items-center justify-center bg-terra-600 hover:bg-terra-700 text-sm font-extrabold">+</button>
-                                <span class="px-1.5 bg-terra-700/80 text-[10px] tabular-nums">+₹${line.packedQty * 5}</span>
-                              </div>`
-                            : `<button type="button" data-pack-inc="${escapeHtml(line.id)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-cream-50 text-ink-600 border-cream-300 hover:border-terra-400 transition">Parcel +₹5</button>`)
-                        : ''}
+                      ${line.packedQty > 0
+                        ? `<div class="inline-flex items-center rounded-lg border border-terra-500 bg-terra-500 text-white text-[11px] font-bold overflow-hidden shadow-sm">
+                            <span class="px-2">Parcel</span>
+                            <button type="button" data-pack-dec="${escapeHtml(line.id)}" class="w-7 h-7 flex items-center justify-center bg-terra-600 hover:bg-terra-700 text-sm font-extrabold">−</button>
+                            <span class="px-2 tabular-nums">${line.packedQty}/${line.qty}</span>
+                            <button type="button" data-pack-inc="${escapeHtml(line.id)}" class="w-7 h-7 flex items-center justify-center bg-terra-600 hover:bg-terra-700 text-sm font-extrabold">+</button>
+                            <span class="px-1.5 bg-terra-700/80 text-[10px] tabular-nums">+₹${line.packedQty * 5}</span>
+                          </div>`
+                        : `<button type="button" data-pack-inc="${escapeHtml(line.id)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-cream-50 text-ink-600 border-cream-300 hover:border-terra-400 transition">Parcel +₹5</button>`}
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -4072,9 +4074,11 @@
         const packIncBtn = t.closest('[data-pack-inc]');
         if (packIncBtn) {
           const cart = getActiveCart();
-          const entry = cart[packIncBtn.dataset.packInc];
+          const pid = packIncBtn.dataset.packInc;
+          const entry = cart[pid];
+          const item = state.menu.find((m) => m.id === pid);
           if (entry) {
-            const cur = typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0);
+            const cur = getEffectivePackedQty(entry, item, state.orderType);
             entry.packedQty = Math.min(entry.qty, cur + 1);
             entry.packed = entry.packedQty > 0;
             saveState();
@@ -4085,9 +4089,11 @@
         const packDecBtn = t.closest('[data-pack-dec]');
         if (packDecBtn) {
           const cart = getActiveCart();
-          const entry = cart[packDecBtn.dataset.packDec];
+          const pid = packDecBtn.dataset.packDec;
+          const entry = cart[pid];
+          const item = state.menu.find((m) => m.id === pid);
           if (entry) {
-            const cur = typeof entry.packedQty === 'number' ? entry.packedQty : (entry.packed ? entry.qty : 0);
+            const cur = getEffectivePackedQty(entry, item, state.orderType);
             entry.packedQty = Math.max(0, cur - 1);
             entry.packed = entry.packedQty > 0;
             saveState();
@@ -4101,7 +4107,7 @@
         if (ebPackInc) {
           const it = editingBillItems[Number(ebPackInc.dataset.ebPackInc)];
           if (it) {
-            const cur = typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0);
+            const cur = getEffectivePackedQty(it, it, document.getElementById('ebOrderType').value);
             it.packedQty = Math.min(it.qty, cur + 1);
             it.packed = it.packedQty > 0;
             renderEditBillItems();
@@ -4112,7 +4118,7 @@
         if (ebPackDec) {
           const it = editingBillItems[Number(ebPackDec.dataset.ebPackDec)];
           if (it) {
-            const cur = typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0);
+            const cur = getEffectivePackedQty(it, it, document.getElementById('ebOrderType').value);
             it.packedQty = Math.max(0, cur - 1);
             it.packed = it.packedQty > 0;
             renderEditBillItems();
@@ -5328,8 +5334,7 @@
                 <div class="flex items-center gap-1.5 mt-0.5">
                   <span class="text-[11px] text-ink-400">${fmtINR(it.price)} each</span>
                   ${(() => {
-                    if (document.getElementById('ebOrderType').value !== 'Dine-In' || !isTakeawayChargeItem(it)) return '';
-                    const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0));
+                    const pq = getEffectivePackedQty(it, it, document.getElementById('ebOrderType').value);
                     if (pq <= 0) return `<button type="button" data-eb-pack-inc="${idx}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-white text-ink-600 border-cream-300">Parcel +₹5</button>`;
                     return `<div class="inline-flex items-center rounded border border-terra-500 bg-terra-500 text-white text-[10px] font-bold overflow-hidden"><span class="px-1">Parcel</span><button type="button" data-eb-pack-dec="${idx}" class="w-6 h-6 flex items-center justify-center bg-terra-600 text-xs font-extrabold">−</button><span class="px-1.5 tabular-nums">${pq}/${it.qty}</span><button type="button" data-eb-pack-inc="${idx}" class="w-6 h-6 flex items-center justify-center bg-terra-600 text-xs font-extrabold">+</button></div>`;
                   })()}
@@ -5346,7 +5351,7 @@
           `).join('');
         }
         const isTa = document.getElementById('ebOrderType').value === 'Takeaway';
-        const packQty = editingBillItems.reduce((s, it) => { if (!isTakeawayChargeItem(it)) return s; if (isTa) return s + it.qty; const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0)); return s + pq; }, 0);
+        const packQty = editingBillItems.reduce((s, it) => s + getEffectivePackedQty(it, it, isTa ? 'Takeaway' : 'Dine-In'), 0);
         const total = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0) + packQty * 5;
         document.getElementById('ebTotal').textContent = fmtINR(total);
       }
@@ -5358,7 +5363,7 @@
 
       function getEbCurrentTotal() {
         const isTa = document.getElementById('ebOrderType').value === 'Takeaway';
-        const packQty = editingBillItems.reduce((s, it) => { if (!isTakeawayChargeItem(it)) return s; if (isTa) return s + it.qty; const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0)); return s + pq; }, 0);
+        const packQty = editingBillItems.reduce((s, it) => s + getEffectivePackedQty(it, it, isTa ? 'Takeaway' : 'Dine-In'), 0);
         return editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0) + packQty * 5;
       }
 
@@ -5413,7 +5418,7 @@
         const orderType = document.getElementById('ebOrderType').value;
         const payMode = document.getElementById('ebPayMode').value;
         const subTotal = editingBillItems.reduce((s, it) => s + (it.price * it.qty), 0);
-        const packQty = editingBillItems.reduce((s, it) => { if (!isTakeawayChargeItem(it)) return s; if (orderType === 'Takeaway') return s + it.qty; const pq = Math.min(it.qty, typeof it.packedQty === 'number' ? it.packedQty : (it.packed ? it.qty : 0)); return s + pq; }, 0);
+        const packQty = editingBillItems.reduce((s, it) => s + getEffectivePackedQty(it, it, orderType), 0);
         const packFee = packQty * 5;
         const newTotal = subTotal + packFee;
 
