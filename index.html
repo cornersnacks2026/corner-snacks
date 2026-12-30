@@ -3,9 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-512.png" />
   <title>Corner Snacks — Counter POS &amp; Billing</title>
   <meta name="theme-color" content="#2A3620" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -1824,6 +1821,21 @@
 
       const STORAGE_KEY = 'corner_snacks_pos_v8';
       const CATEGORIES = ['Snacks', 'Maggi', 'Momos', 'Chaat', 'Beverages'];
+
+      function sortMenuByCategory(list) {
+        return list.slice().sort((a, b) => {
+          const ia = CATEGORIES.indexOf(a.category);
+          const ib = CATEGORIES.indexOf(b.category);
+          const rankA = ia === -1 ? CATEGORIES.length : ia;
+          const rankB = ib === -1 ? CATEGORIES.length : ib;
+          if (rankA !== rankB) return rankA - rankB;
+          if (ia === -1 && ib === -1) {
+            const catCmp = String(a.category || '').localeCompare(String(b.category || ''));
+            if (catCmp !== 0) return catCmp;
+          }
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+      }
       const RAW_CATEGORIES = ['Provision', 'Frozen Foods', 'Chocolate', 'Chips', 'Sandwich Bread', 'Dairy & Eggs', 'Packaging', 'Other'];
       const DEFAULT_RAW_STOCK = [
         { id: 'r1', name: 'Cooking Oil', category: 'Provision', qty: 2, minQty: 1, unit: 'L' },
@@ -2447,11 +2459,11 @@
 
         // Menu items
         const q = state.posSearch.trim().toLowerCase();
-        const filtered = state.menu.filter((m) => {
+        const filtered = sortMenuByCategory(state.menu.filter((m) => {
           if (state.posCategory !== 'All' && m.category !== state.posCategory) return false;
           if (q && !m.name.toLowerCase().includes(q) && !m.category.toLowerCase().includes(q) && !(m.tag || '').toLowerCase().includes(q)) return false;
           return true;
-        });
+        }));
 
         const grid = document.getElementById('posMenuGrid');
         const empty = document.getElementById('posEmptyState');
@@ -2865,13 +2877,13 @@
         document.getElementById('statCategories').textContent = String(CATEGORIES.length);
 
         const q = state.stockSearch.trim().toLowerCase();
-        const filtered = state.menu.filter((m) => {
+        const filtered = sortMenuByCategory(state.menu.filter((m) => {
           if (state.stockCategory !== 'All' && m.category !== state.stockCategory) return false;
           if (state.stockStatus === 'in' && !m.inStock) return false;
           if (state.stockStatus === 'out' && m.inStock) return false;
           if (q && !m.name.toLowerCase().includes(q) && !m.category.toLowerCase().includes(q)) return false;
           return true;
-        });
+        }));
 
         const tbody = document.getElementById('stockTableBody');
         tbody.innerHTML = filtered.length
@@ -4636,9 +4648,10 @@
             showToast(`Updated ${name}`);
           }
         } else {
-          state.menu.unshift({ id: 'm_' + Date.now(), name, category, price, diet, tag, inStock: true });
+          state.menu.push({ id: 'm_' + Date.now(), name, category, price, diet, tag, inStock: true, updatedAt: new Date().toISOString() });
           showToast(`Added ${name} to ${category}`);
         }
+        state.menu = sortMenuByCategory(state.menu);
         saveState();
         document.getElementById('itemModal').classList.add('hidden');
         renderStock();
@@ -6168,11 +6181,6 @@
       refreshIcons();
       setTimeout(pullUpdatesQuietly, 1500);
     })();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
-    }
   </script>
 </body>
 </html>
