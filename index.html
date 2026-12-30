@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
   <title>Corner Snacks — Counter POS &amp; Billing</title>
   <meta name="theme-color" content="#2A3620" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -316,7 +319,10 @@
           <h2 class="text-xl font-bold text-ink-900">Stock &amp; Menu Manager</h2>
           <p class="text-sm text-ink-500">Flip availability instantly for sold-out items, update prices, or add new dishes.</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnManageCategories" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-terra-50 border border-terra-200 text-terra-700 hover:bg-terra-100 flex items-center gap-1 transition">
+            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> + Category
+          </button>
           <button id="btnMarkAllInStock" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-cream-300 text-olive-700 hover:bg-olive-50 transition">
             Mark All In Stock
           </button>
@@ -1308,7 +1314,10 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-ink-700 mb-1">Category</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-ink-700">Category</label>
+              <button type="button" id="btnQuickAddCategory" class="text-[10px] font-bold text-terra-600 hover:text-terra-700">+ New</button>
+            </div>
             <select id="inputItemCategory" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:ring-2 focus:ring-olive-500/30"></select>
           </div>
           <div>
@@ -1673,6 +1682,24 @@
     </div>
   </div>
 
+  <!-- ==================== MANAGE CATEGORIES MODAL ==================== -->
+  <div id="categoriesModal" class="fixed inset-0 z-[55] hidden flex items-center justify-center p-4 bg-ink-900/55 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl fade-in space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-ink-900 flex items-center gap-1.5">
+          <i data-lucide="folder-plus" class="w-4 h-4 text-terra-600"></i> Menu Categories
+        </h3>
+        <button type="button" data-close-modal="categoriesModal" class="p-1.5 rounded-lg hover:bg-cream-100 text-ink-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex gap-2">
+        <input id="inputNewCategoryName" type="text" maxlength="28" placeholder="e.g. Sandwich, Rolls, Juice" class="flex-1 px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+        <button type="button" id="btnAddCategorySubmit" class="px-4 py-2 rounded-xl bg-olive-600 hover:bg-olive-700 text-white text-xs font-bold shrink-0 transition">+ Add</button>
+      </div>
+      <div id="categoriesList" class="divide-y divide-cream-200 border border-cream-200 rounded-2xl bg-cream-50/40 max-h-60 overflow-y-auto"></div>
+      <p class="text-[10px] text-ink-400 leading-snug">New categories appear immediately in the POS pills, Menu filter, and Add Item dropdown, and sync automatically across devices.</p>
+    </div>
+  </div>
+
   <!-- ==================== BARCODE SCANNER MODAL ==================== -->
   <div id="barcodeScanModal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4 bg-ink-900/70 backdrop-blur-[1px] no-print">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl fade-in space-y-3">
@@ -1822,12 +1849,32 @@
       const STORAGE_KEY = 'corner_snacks_pos_v8';
       const CATEGORIES = ['Snacks', 'Maggi', 'Momos', 'Chaat', 'Beverages'];
 
+      function getCategories() {
+        const seen = new Set();
+        const out = [];
+        const addCat = (c) => {
+          const clean = String(c || '').trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          if (!seen.has(key)) { seen.add(key); out.push(clean); }
+        };
+        CATEGORIES.forEach(addCat);
+        const custom = (state && state.settings && Array.isArray(state.settings.customCategories))
+          ? state.settings.customCategories : [];
+        custom.forEach(addCat);
+        if (state && Array.isArray(state.menu)) {
+          state.menu.forEach((m) => addCat(m.category));
+        }
+        return out;
+      }
+
       function sortMenuByCategory(list) {
+        const orderedCats = getCategories();
         return list.slice().sort((a, b) => {
-          const ia = CATEGORIES.indexOf(a.category);
-          const ib = CATEGORIES.indexOf(b.category);
-          const rankA = ia === -1 ? CATEGORIES.length : ia;
-          const rankB = ib === -1 ? CATEGORIES.length : ib;
+          const ia = orderedCats.indexOf(a.category);
+          const ib = orderedCats.indexOf(b.category);
+          const rankA = ia === -1 ? orderedCats.length : ia;
+          const rankB = ib === -1 ? orderedCats.length : ib;
           if (rankA !== rankB) return rankA - rankB;
           if (ia === -1 && ib === -1) {
             const catCmp = String(a.category || '').localeCompare(String(b.category || ''));
@@ -2446,7 +2493,7 @@
         renderActiveSlotBanner();
         // Categories
         const catBar = document.getElementById('posCategoryBar');
-        const allCats = ['All', ...CATEGORIES];
+        const allCats = ['All', ...getCategories()];
         catBar.innerHTML = allCats.map((cat) => {
           const active = state.posCategory === cat;
           const count = cat === 'All' ? state.menu.length : state.menu.filter((m) => m.category === cat).length;
@@ -2866,7 +2913,7 @@
       function renderStock() {
         const catFilter = document.getElementById('stockCategoryFilter');
         const currentCat = state.stockCategory;
-        catFilter.innerHTML = ['All', ...CATEGORIES].map((c) => `<option value="${escapeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escapeHtml(c === 'All' ? 'All Categories' : c)}</option>`).join('');
+        catFilter.innerHTML = ['All', ...getCategories()].map((c) => `<option value="${escapeHtml(c)}" ${c === currentCat ? 'selected' : ''}>${escapeHtml(c === 'All' ? 'All Categories' : c)}</option>`).join('');
 
         const total = state.menu.length;
         const inStock = state.menu.filter((m) => m.inStock).length;
@@ -2874,7 +2921,7 @@
         document.getElementById('statTotalItems').textContent = String(total);
         document.getElementById('statInStock').textContent = String(inStock);
         document.getElementById('statSoldOut').textContent = String(soldOut);
-        document.getElementById('statCategories').textContent = String(CATEGORIES.length);
+        document.getElementById('statCategories').textContent = String(getCategories().length);
 
         const q = state.stockSearch.trim().toLowerCase();
         const filtered = sortMenuByCategory(state.menu.filter((m) => {
@@ -2921,7 +2968,7 @@
 
       function openItemModal(item) {
         const catSel = document.getElementById('inputItemCategory');
-        catSel.innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        catSel.innerHTML = getCategories().map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
 
         if (item) {
           document.getElementById('itemModalTitle').textContent = 'Edit Menu Item';
@@ -5706,7 +5753,7 @@
         const MODAL_IDS = [
           'cashModal', 'upiModal', 'splitModal', 'receiptModal',
           'editBillModal', 'editExpenseModal', 'itemModal', 'rawModal',
-          'shoppingListModal', 'settingsModal', 'mobileCartDrawer', 'barcodeScanModal', 'customersModal'
+          'shoppingListModal', 'settingsModal', 'mobileCartDrawer', 'barcodeScanModal', 'customersModal', 'categoriesModal'
         ];
         let startX = 0, startY = 0, startTime = 0, skipSwipe = true;
 
@@ -6172,6 +6219,95 @@
         showToast('Exported customers CSV');
       });
 
+      // ---------------- Manual Menu Categories Manager ----------------
+      function renderCategoriesModal() {
+        const allCats = getCategories();
+        const builtInLower = new Set(CATEGORIES.map((c) => c.toLowerCase()));
+        const listEl = document.getElementById('categoriesList');
+        if (!listEl) return;
+        listEl.innerHTML = allCats.map((cat) => {
+          const count = state.menu.filter((m) => m.category === cat).length;
+          const isBuiltIn = builtInLower.has(cat.toLowerCase());
+          return `
+            <div class="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-ink-900 truncate">${escapeHtml(cat)} ${isBuiltIn ? '<span class="text-[9px] font-semibold text-ink-400 ml-1">Default</span>' : '<span class="text-[9px] font-bold text-terra-600 ml-1">Custom</span>'}</div>
+                <div class="text-[10px] text-ink-500">${count} item${count === 1 ? '' : 's'}</div>
+              </div>
+              ${!isBuiltIn ? `<button type="button" data-del-category="${escapeHtml(cat)}" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" title="Remove category"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            </div>
+          `;
+        }).join('');
+        refreshIcons();
+      }
+
+      function addCustomCategory(rawName) {
+        const clean = String(rawName || '').trim().replace(/\s+/g, ' ');
+        if (!clean) { showToast('Enter a category name'); return null; }
+        const existing = getCategories().find((c) => c.toLowerCase() === clean.toLowerCase());
+        if (existing) { showToast(`"${existing}" already exists`); return existing; }
+        if (!Array.isArray(state.settings.customCategories)) state.settings.customCategories = [];
+        state.settings.customCategories.push(clean);
+        saveState();
+        renderCategoriesModal();
+        renderPos();
+        renderStock();
+        // Refresh dropdown inside Add Item modal if open
+        const itemCatSel = document.getElementById('inputItemCategory');
+        if (itemCatSel && !document.getElementById('itemModal').classList.contains('hidden')) {
+          itemCatSel.innerHTML = getCategories().map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+          itemCatSel.value = clean;
+        }
+        showToast(`Added category "${clean}"`);
+        return clean;
+      }
+
+      document.getElementById('btnManageCategories').addEventListener('click', () => {
+        document.getElementById('inputNewCategoryName').value = '';
+        renderCategoriesModal();
+        document.getElementById('categoriesModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('inputNewCategoryName').focus(), 80);
+        refreshIcons();
+      });
+      document.getElementById('btnQuickAddCategory').addEventListener('click', () => {
+        document.getElementById('inputNewCategoryName').value = '';
+        renderCategoriesModal();
+        document.getElementById('categoriesModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('inputNewCategoryName').focus(), 80);
+        refreshIcons();
+      });
+      document.getElementById('btnAddCategorySubmit').addEventListener('click', () => {
+        const inp = document.getElementById('inputNewCategoryName');
+        if (addCustomCategory(inp.value)) inp.value = '';
+      });
+      document.getElementById('inputNewCategoryName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const inp = document.getElementById('inputNewCategoryName');
+          if (addCustomCategory(inp.value)) inp.value = '';
+        }
+      });
+      document.getElementById('categoriesList').addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-del-category]');
+        if (!delBtn) return;
+        const cat = delBtn.dataset.delCategory;
+        const used = state.menu.filter((m) => m.category === cat).length;
+        if (used > 0) {
+          showToast(`Move or delete the ${used} item(s) in "${cat}" first`);
+          return;
+        }
+        if (Array.isArray(state.settings.customCategories)) {
+          state.settings.customCategories = state.settings.customCategories.filter((c) => c !== cat);
+        }
+        if (state.posCategory === cat) state.posCategory = 'All';
+        if (state.stockCategory === cat) state.stockCategory = 'All';
+        saveState();
+        renderCategoriesModal();
+        renderPos();
+        renderStock();
+        showToast(`Removed category "${cat}"`);
+      });
+
       // Init
       loadState();
       updateClock();
@@ -6181,6 +6317,11 @@
       refreshIcons();
       setTimeout(pullUpdatesQuietly, 1500);
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    }
   </script>
 </body>
 </html>
