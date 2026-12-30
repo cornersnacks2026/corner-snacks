@@ -1858,7 +1858,13 @@
           const key = clean.toLowerCase();
           if (!seen.has(key)) { seen.add(key); out.push(clean); }
         };
-        CATEGORIES.forEach(addCat);
+        const hiddenBuiltIn = new Set(
+          ((state && state.settings && Array.isArray(state.settings.hiddenCategories)) ? state.settings.hiddenCategories : [])
+            .map((c) => String(c || '').toLowerCase())
+        );
+        CATEGORIES.forEach((c) => {
+          if (!hiddenBuiltIn.has(c.toLowerCase())) addCat(c);
+        });
         const custom = (state && state.settings && Array.isArray(state.settings.customCategories))
           ? state.settings.customCategories : [];
         custom.forEach(addCat);
@@ -6220,6 +6226,59 @@
       });
 
       // ---------------- Manual Menu Categories Manager ----------------
+      let editingCategoryName = null;
+
+      function renameCategory(oldName, rawNewName) {
+        const newName = String(rawNewName || '').trim().replace(/\s+/g, ' ');
+        if (!newName) { showToast('Category name cannot be empty'); return false; }
+        if (newName === oldName) { editingCategoryName = null; renderCategoriesModal(); return true; }
+        const clash = getCategories().find((c) => c.toLowerCase() === newName.toLowerCase() && c !== oldName);
+        if (clash) { showToast(`"${clash}" already exists`); return false; }
+
+        const nowIso = new Date().toISOString();
+        // Update all menu items in old category
+        state.menu.forEach((m) => {
+          if (m.category === oldName) {
+            m.category = newName;
+            m.updatedAt = nowIso;
+          }
+        });
+
+        // Update customCategories / hiddenCategories cleanly
+        if (!Array.isArray(state.settings.customCategories)) state.settings.customCategories = [];
+        if (!Array.isArray(state.settings.hiddenCategories)) state.settings.hiddenCategories = [];
+        const isBuiltIn = CATEGORIES.some((c) => c.toLowerCase() === oldName.toLowerCase());
+        const customIdx = state.settings.customCategories.findIndex((c) => c === oldName);
+        if (customIdx !== -1) {
+          state.settings.customCategories[customIdx] = newName;
+        } else {
+          state.settings.customCategories.push(newName);
+        }
+        if (isBuiltIn && !state.settings.hiddenCategories.includes(oldName)) {
+          state.settings.hiddenCategories.push(oldName);
+        }
+        // If renaming back to a previously hidden built-in, unhide it
+        state.settings.hiddenCategories = state.settings.hiddenCategories.filter((c) => c.toLowerCase() !== newName.toLowerCase());
+
+        if (state.posCategory === oldName) state.posCategory = newName;
+        if (state.stockCategory === oldName) state.stockCategory = newName;
+        state.menu = sortMenuByCategory(state.menu);
+        editingCategoryName = null;
+        saveState();
+        renderCategoriesModal();
+        renderPos();
+        renderStock();
+        // Refresh dropdown inside Add Item modal if open
+        const itemCatSel = document.getElementById('inputItemCategory');
+        if (itemCatSel && !document.getElementById('itemModal').classList.contains('hidden')) {
+          const prevVal = itemCatSel.value;
+          itemCatSel.innerHTML = getCategories().map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+          itemCatSel.value = prevVal === oldName ? newName : prevVal;
+        }
+        showToast(`Renamed "${oldName}" to "${newName}"`);
+        return true;
+      }
+
       function renderCategoriesModal() {
         const allCats = getCategories();
         const builtInLower = new Set(CATEGORIES.map((c) => c.toLowerCase()));
@@ -6228,16 +6287,38 @@
         listEl.innerHTML = allCats.map((cat) => {
           const count = state.menu.filter((m) => m.category === cat).length;
           const isBuiltIn = builtInLower.has(cat.toLowerCase());
+          if (editingCategoryName === cat) {
+            return `
+              <div class="px-3 py-2 flex items-center gap-1.5 bg-olive-50/60">
+                <input id="inputRenameCategory" type="text" maxlength="28" value="${escapeHtml(cat)}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-olive-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-olive-500/30" />
+                <button type="button" data-save-category="${escapeHtml(cat)}" class="px-2.5 py-1.5 rounded-lg bg-olive-600 hover:bg-olive-700 text-white text-[11px] font-bold shrink-0">Save</button>
+                <button type="button" data-cancel-category="1" class="px-2 py-1.5 rounded-lg border border-cream-300 bg-white text-ink-600 text-[11px] font-semibold shrink-0">Cancel</button>
+              </div>
+            `;
+          }
           return `
             <div class="px-3 py-2 flex items-center justify-between gap-2 bg-white">
               <div class="min-w-0">
                 <div class="text-xs font-bold text-ink-900 truncate">${escapeHtml(cat)} ${isBuiltIn ? '<span class="text-[9px] font-semibold text-ink-400 ml-1">Default</span>' : '<span class="text-[9px] font-bold text-terra-600 ml-1">Custom</span>'}</div>
                 <div class="text-[10px] text-ink-500">${count} item${count === 1 ? '' : 's'}</div>
               </div>
-              ${!isBuiltIn ? `<button type="button" data-del-category="${escapeHtml(cat)}" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" title="Remove category"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" data-edit-category="${escapeHtml(cat)}" class="p-1.5 rounded-lg text-ink-500 hover:text-olive-700 hover:bg-olive-50 transition" title="Rename category"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                ${!isBuiltIn ? `<button type="button" data-del-category="${escapeHtml(cat)}" class="p-1.5 rounded-lg text-ink-400 hover:text-terra-600 hover:bg-terra-50 transition" title="Remove category"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              </div>
             </div>
           `;
         }).join('');
+        if (editingCategoryName) {
+          const inp = document.getElementById('inputRenameCategory');
+          if (inp) {
+            setTimeout(() => { inp.focus(); inp.select(); }, 20);
+            inp.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter') { ev.preventDefault(); renameCategory(editingCategoryName, inp.value); }
+              if (ev.key === 'Escape') { editingCategoryName = null; renderCategoriesModal(); }
+            });
+          }
+        }
         refreshIcons();
       }
 
@@ -6288,6 +6369,24 @@
         }
       });
       document.getElementById('categoriesList').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-category]');
+        if (editBtn) {
+          editingCategoryName = editBtn.dataset.editCategory;
+          renderCategoriesModal();
+          return;
+        }
+        const cancelBtn = e.target.closest('[data-cancel-category]');
+        if (cancelBtn) {
+          editingCategoryName = null;
+          renderCategoriesModal();
+          return;
+        }
+        const saveBtn = e.target.closest('[data-save-category]');
+        if (saveBtn) {
+          const inp = document.getElementById('inputRenameCategory');
+          renameCategory(saveBtn.dataset.saveCategory, inp ? inp.value : '');
+          return;
+        }
         const delBtn = e.target.closest('[data-del-category]');
         if (!delBtn) return;
         const cat = delBtn.dataset.delCategory;
