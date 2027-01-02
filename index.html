@@ -905,6 +905,8 @@
                 <th class="px-4 py-2.5 font-semibold text-right text-olive-800 whitespace-nowrap">Total Sales</th>
                 <th class="px-4 py-2.5 font-semibold text-right">Expenses</th>
                 <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">Net Profit</th>
+                <th class="px-4 py-2.5 font-semibold text-right text-terra-700 whitespace-nowrap">Cash Bal</th>
+                <th class="px-4 py-2.5 font-semibold text-right text-olive-800 whitespace-nowrap">UPI Bal</th>
               </tr>
             </thead>
             <tbody id="dailyReportBody" class="divide-y divide-cream-100"></tbody>
@@ -3382,7 +3384,15 @@
       function buildDailySummaries() {
         const days = {};
         const ensure = (dk) => {
-          if (!days[dk]) days[dk] = { date: dk, orders: 0, upi: 0, cash: 0, otherInc: 0, expenses: 0 };
+          if (!days[dk]) {
+            days[dk] = {
+              date: dk, orders: 0, upi: 0, cash: 0,
+              otherInc: 0, cashOther: 0, upiOther: 0,
+              expenses: 0, cashExp: 0, upiExp: 0,
+              openCash: 0, withCash: 0, openUpi: 0, withUpi: 0,
+              cashBal: 0, upiBal: 0
+            };
+          }
           return days[dk];
         };
         state.orders.forEach((o) => {
@@ -3393,12 +3403,42 @@
           row.cash += getOrderCash(o);
         });
         state.otherIncome.forEach((i) => {
-          ensure(dateKeyFromIso(i.timestamp)).otherInc += (Number(i.amount) || 0);
+          const row = ensure(dateKeyFromIso(i.timestamp));
+          row.otherInc += (Number(i.amount) || 0);
+          row.cashOther += getIncCash(i);
+          row.upiOther += getIncUpi(i);
         });
         state.expenses.forEach((x) => {
-          ensure(dateKeyFromIso(x.timestamp)).expenses += (Number(x.amount) || 0);
+          const row = ensure(dateKeyFromIso(x.timestamp));
+          const amt = Number(x.amount) || 0;
+          row.expenses += amt;
+          if (x.payMode === 'Cash') row.cashExp += amt;
+          if (x.payMode === 'UPI') row.upiExp += amt;
         });
-        return Object.values(days).sort((a, b) => b.date.localeCompare(a.date));
+        Object.keys(state.cashDrawer || {}).forEach((dt) => {
+          const d = state.cashDrawer[dt] || {};
+          const oc = Number(d.opening) || 0;
+          const wc = Number(d.withdrawn) || 0;
+          const ou = Number(d.openingUpi) || 0;
+          const wu = Number(d.withdrawnUpi) || 0;
+          if (oc || wc || ou || wu) {
+            const row = ensure(dt);
+            row.openCash += oc;
+            row.withCash += wc;
+            row.openUpi += ou;
+            row.withUpi += wu;
+          }
+        });
+        const asc = Object.values(days).sort((a, b) => a.date.localeCompare(b.date));
+        let runCash = 0;
+        let runUpi = 0;
+        asc.forEach((row) => {
+          runCash += row.openCash + row.cash + row.cashOther - row.cashExp - row.withCash;
+          runUpi += row.openUpi + row.upi + row.upiOther - row.upiExp - row.withUpi;
+          row.cashBal = runCash;
+          row.upiBal = runUpi;
+        });
+        return asc.reverse();
       }
 
       function renderDailyReport() {
@@ -3428,6 +3468,8 @@
               <td class="px-4 py-2.5 text-right font-extrabold text-olive-800 bg-olive-50/40 tabular-nums whitespace-nowrap">${fmtINR(grossSales)}</td>
               <td class="px-4 py-2.5 text-right text-terra-700 font-semibold tabular-nums whitespace-nowrap">${fmtINR(r.expenses)}</td>
               <td class="px-4 py-2.5 text-right font-extrabold tabular-nums whitespace-nowrap ${net > 0 ? 'text-olive-700' : net < 0 ? 'text-terra-600' : 'text-ink-500'}">${net < 0 ? '−' : ''}${fmtINR(Math.abs(net))}</td>
+              <td class="px-4 py-2.5 text-right font-bold text-terra-700 bg-terra-50/35 tabular-nums whitespace-nowrap">${r.cashBal < 0 ? '−' : ''}${fmtINR(Math.abs(r.cashBal))}</td>
+              <td class="px-4 py-2.5 text-right font-bold text-olive-800 bg-olive-50/35 tabular-nums whitespace-nowrap">${r.upiBal < 0 ? '−' : ''}${fmtINR(Math.abs(r.upiBal))}</td>
             </tr>
           `;
         }).join('');
@@ -3436,11 +3478,11 @@
       function exportDailyCsv() {
         const rows = buildDailySummaries();
         if (!rows.length) { showToast('No daily sales data to export'); return; }
-        const headers = ['Date', 'Orders', 'CashSalesINR', 'UPISalesINR', 'OtherIncomeINR', 'TotalSalesINR', 'ExpensesINR', 'NetProfitINR'];
+        const headers = ['Date', 'Orders', 'CashSalesINR', 'UPISalesINR', 'OtherIncomeINR', 'TotalSalesINR', 'ExpensesINR', 'NetProfitINR', 'CashBalanceINR', 'UPIBalanceINR'];
         const csvRows = rows.map((r) => {
           const totalSales = r.upi + r.cash + r.otherInc;
           const net = totalSales - r.expenses;
-          return [r.date, r.orders, r.cash, r.upi, r.otherInc, totalSales, r.expenses, net];
+          return [r.date, r.orders, r.cash, r.upi, r.otherInc, totalSales, r.expenses, net, r.cashBal, r.upiBal];
         });
         const csv = [headers, ...csvRows].map((row) => row.join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
