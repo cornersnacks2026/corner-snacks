@@ -902,8 +902,9 @@
                 <th class="px-4 py-2.5 font-semibold text-right">UPI Sales</th>
                 <th class="px-4 py-2.5 font-semibold text-right">Cash Sales</th>
                 <th class="px-4 py-2.5 font-semibold text-right">Other Inc</th>
+                <th class="px-4 py-2.5 font-semibold text-right text-olive-800 whitespace-nowrap">Total Sales</th>
                 <th class="px-4 py-2.5 font-semibold text-right">Expenses</th>
-                <th class="px-4 py-2.5 font-semibold text-right">Net Profit</th>
+                <th class="px-4 py-2.5 font-semibold text-right whitespace-nowrap">Net Profit</th>
               </tr>
             </thead>
             <tbody id="dailyReportBody" class="divide-y divide-cream-100"></tbody>
@@ -3412,8 +3413,8 @@
         }
         empty.classList.add('hidden');
         tbody.innerHTML = rows.map((r) => {
-          const salesTotal = r.upi + r.cash;
-          const net = salesTotal + r.otherInc - r.expenses;
+          const grossSales = r.upi + r.cash + r.otherInc;
+          const net = grossSales - r.expenses;
           const dLabel = new Date(r.date + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
           const isSel = state.periodMode === 'daily' && state.periodAnchor === r.date;
           const isToday = r.date === todayKey();
@@ -3421,11 +3422,12 @@
             <tr data-pick-day="${r.date}" class="cursor-pointer transition ${isSel ? 'bg-olive-50 ring-1 ring-inset ring-olive-500/40' : 'hover:bg-cream-50/80'}">
               <td class="px-4 py-2.5 font-bold text-ink-900 whitespace-nowrap">${dLabel}${isToday ? ' <span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-olive-100 text-olive-700">Today</span>' : ''}</td>
               <td class="px-4 py-2.5 text-center font-semibold text-ink-700 tabular-nums">${r.orders}</td>
-              <td class="px-4 py-2.5 text-right text-olive-700 font-semibold tabular-nums">${fmtINR(r.upi)}</td>
-              <td class="px-4 py-2.5 text-right text-ink-700 font-semibold tabular-nums">${fmtINR(r.cash)}</td>
-              <td class="px-4 py-2.5 text-right text-olive-600 tabular-nums">${fmtINR(r.otherInc)}</td>
-              <td class="px-4 py-2.5 text-right text-terra-700 font-semibold tabular-nums">${fmtINR(r.expenses)}</td>
-              <td class="px-4 py-2.5 text-right font-extrabold tabular-nums ${net > 0 ? 'text-olive-700' : net < 0 ? 'text-terra-600' : 'text-ink-500'}">${net < 0 ? '−' : ''}${fmtINR(Math.abs(net))}</td>
+              <td class="px-4 py-2.5 text-right text-olive-700 font-semibold tabular-nums whitespace-nowrap">${fmtINR(r.upi)}</td>
+              <td class="px-4 py-2.5 text-right text-ink-700 font-semibold tabular-nums whitespace-nowrap">${fmtINR(r.cash)}</td>
+              <td class="px-4 py-2.5 text-right text-olive-600 tabular-nums whitespace-nowrap">${fmtINR(r.otherInc)}</td>
+              <td class="px-4 py-2.5 text-right font-extrabold text-olive-800 bg-olive-50/40 tabular-nums whitespace-nowrap">${fmtINR(grossSales)}</td>
+              <td class="px-4 py-2.5 text-right text-terra-700 font-semibold tabular-nums whitespace-nowrap">${fmtINR(r.expenses)}</td>
+              <td class="px-4 py-2.5 text-right font-extrabold tabular-nums whitespace-nowrap ${net > 0 ? 'text-olive-700' : net < 0 ? 'text-terra-600' : 'text-ink-500'}">${net < 0 ? '−' : ''}${fmtINR(Math.abs(net))}</td>
             </tr>
           `;
         }).join('');
@@ -3434,11 +3436,11 @@
       function exportDailyCsv() {
         const rows = buildDailySummaries();
         if (!rows.length) { showToast('No daily sales data to export'); return; }
-        const headers = ['Date', 'Orders', 'UPISalesINR', 'CashSalesINR', 'TotalSalesINR', 'OtherIncomeINR', 'ExpensesINR', 'NetProfitINR'];
+        const headers = ['Date', 'Orders', 'UPISalesINR', 'CashSalesINR', 'OtherIncomeINR', 'TotalSalesINR', 'ExpensesINR', 'NetProfitINR'];
         const csvRows = rows.map((r) => {
-          const totalSales = r.upi + r.cash;
-          const net = totalSales + r.otherInc - r.expenses;
-          return [r.date, r.orders, r.upi, r.cash, totalSales, r.otherInc, r.expenses, net];
+          const totalSales = r.upi + r.cash + r.otherInc;
+          const net = totalSales - r.expenses;
+          return [r.date, r.orders, r.upi, r.cash, r.otherInc, totalSales, r.expenses, net];
         });
         const csv = [headers, ...csvRows].map((row) => row.join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
